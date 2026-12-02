@@ -84,8 +84,8 @@
     "webpack-dev-server": "^6.0.0"
   },
   "dependencies": {
-    "@fluentui/tokens": "1.0.0-alpha.24",
-    "@fluentui/web-components": "^3.2.1",
+    "@fluentui/tokens": "1.0.0-alpha.25",
+    "@fluentui/web-components": "^3.2.4",
     "@microsoft/applicationinsights-web": "^3.4.3",
     "@microsoft/office-js": "^1.1.110",
     "codepage": "^1.15.0",
