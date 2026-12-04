@@ -1,13 +1,81 @@
 ﻿import { TextDecoder, TextEncoder } from "util";
 
+import fc from "fast-check";
+
 import { Decoder } from "./2047";
 import { HeaderModel } from "./HeaderModel";
+import { fuzzParameters } from "../../tasks/fuzzParameters";
 
 // Polyfill missing TextEncoder - https://stackoverflow.com/questions/68468203/why-am-i-getting-textencoder-is-not-defined-in-jest
 // TODO: Move this to a global setup file
 Object.assign(global, { TextDecoder, TextEncoder }); // eslint-disable-line @typescript-eslint/naming-convention
 
+describe("Header extraction properties", () => {
+    const newline = fc.constantFrom("\r\n", "\n", "\r");
+    const literal = fc.string({
+        unit: fc.constantFrom(..." abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:;@<>._-\t"),
+        maxLength: 96
+    });
+    const header = fc.record({
+        header: fc.stringMatching(/^[\x21-\x39\x3b-\x7e]{1,21}$/).filter((name) => !/^\d{1,2}$/.test(name)),
+        value: literal
+    });
+
+    test("fuzz: preserves literal headers, order, and duplicates without parsing the body", () => {
+        fc.assert(fc.property(header, fc.array(header, { maxLength: 10 }), newline, fc.boolean(),
+            (first, rest, eol, insertNuls) => {
+                const expected = [first, ...rest, first];
+                const lines = expected.map((entry) => {
+                    const value = insertNuls ? entry.value.split("").join("\0") : entry.value;
+                    return `${entry.header}: ${value}`;
+                });
+                const message = `${lines.join(eol)}${eol}${eol}X-Body-Only: not a header${eol}Subject: body`;
+                expect(HeaderModel.getHeaderList(message)).toEqual(expected);
+            }), fuzzParameters());
+    });
+
+    test("fuzz: unfolds whitespace-prefixed continuation lines", () => {
+        const word = fc.string({
+            unit: fc.constantFrom(..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"),
+            minLength: 1,
+            maxLength: 32
+        });
+        fc.assert(fc.property(fc.array(word, { minLength: 2, maxLength: 8 }), newline, fc.constantFrom(" ", "\t", " \t  "),
+            (parts, eol, indent) => {
+                const message = `Subject: ${parts.join(eol + indent)}${eol}X-End: done`;
+                expect(HeaderModel.getHeaderList(message)).toEqual([
+                    { header: "Subject", value: parts.join(" ") },
+                    { header: "X-End", value: "done" }
+                ]);
+            }), fuzzParameters());
+    });
+});
+
 describe("GetHeaderList Tests", () => {
+    test("preserves punctuation-bearing header names and their duplicates", () => {
+        expect(HeaderModel.getHeaderList(
+            "Subject: original\r\n" +
+            "X-Trace+Id: first\r\n" +
+            "X-Trace+Id: second\r\n\r\n" +
+            "Subject: body"
+        )).toEqual([
+            { header: "Subject", value: "original" },
+            { header: "X-Trace+Id", value: "first" },
+            { header: "X-Trace+Id", value: "second" }
+        ]);
+    });
+
+    test("keeps an unindented folded time in the previous header", () => {
+        expect(HeaderModel.getHeaderList(
+            "Received: from sender.example;\r\n" +
+            "16:20:05 -0400\r\n" +
+            "Subject: sample"
+        )).toEqual([
+            { header: "Received", value: "from sender.example; 16:20:05 -0400" },
+            { header: "Subject", value: "sample" }
+        ]);
+    });
+
     test("waits for decoder initialization before parsing headers", async () => {
         let release: (() => void) | undefined;
         const ready = new Promise<void>((resolve) => {

@@ -81,6 +81,7 @@ Here is a standalone Message Header Analyzer running the same backend code as th
 ## Unit Tests
 
 - Testing policy, local test workflow, coverage requirements, and CI details are documented in [TESTING.md](./TESTING.md).
+- `npm test` includes parser properties; `npm run fuzz` runs longer campaigns. Nightly fuzzing files assigned, replayable bug reports. See [TESTING.md](./TESTING.md#parser-property-tests).
 
 ## Mobile
 

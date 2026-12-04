@@ -2,6 +2,13 @@ import { DateWithNum } from "./DateWithNum";
 import { MHADates } from "./MHADates";
 
 describe("MHADates.parseDate", () => {
+    it("honors explicit named zones without treating comment-only names as zones", () => {
+        expect(MHADates.parseDate("Thu, 01 Jan 1970 00:00:00 EST").dateNum).toBe(18000000);
+        expect(MHADates.parseDate("Thu, 01 Jan 1970 00:00:00 est (Eastern Standard Time)").dateNum).toBe(18000000);
+        expect(MHADates.parseDate("Thu, 01 Jan 1970 00:00:00 (EST)").dateNum).toBe(0);
+        expect(MHADates.parseDate("Thu, 01 Jan 1970 00:00:00 +0200 (EST)").dateNum).toBe(-7200000);
+    });
+
     it("should parse date in YYYY-MM-DD format", () => {
         const dateStr = "2018-01-28";
         const result = MHADates.parseDate(dateStr);

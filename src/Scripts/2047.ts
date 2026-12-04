@@ -16,7 +16,7 @@ export class Decoder {
 
     private static getBlock(token: string): Block {
         const matches = token.match(/=\?(.*?)\?(.)\?(.*?)\?=/m);
-        if (matches) {
+        if (matches && /^[BQ]$/i.test(matches[2] ?? "")) {
             return <Block>{ charset: matches[1], type: matches[2]?.toUpperCase(), text: matches[3] };
         }
 
@@ -186,12 +186,10 @@ export class Decoder {
     ////From: =?US-ASCII*EN?Q?Keith_Moore?= <moore@cs.utk.edu>
 
     public static clean2047Encoding(buffer: string): string {
-        // We're decoding =?...?= tokens here.
-        // Per RFC, white space between tokens is to be ignored.
-        // Remove that white space.
-        buffer = buffer.replace(/\?=\s*=\?/g, "?==?");
-
-        const unparsedblocks = Decoder.splitToBlocks(buffer);
+        const blocks = Decoder.splitToBlocks(buffer);
+        // Ignore whitespace only between recognized encoded words, not literal delimiters.
+        const unparsedblocks = blocks.filter((block, index) =>
+            !(/^\s+$/.test(block.text) && blocks[index - 1]?.type && blocks[index + 1]?.type));
 
         const collapsedBlocks: Block[] = [];
         let previousBlock: Block;
