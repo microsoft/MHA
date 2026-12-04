@@ -1,17 +1,24 @@
 import "framework7/css";
-import "framework7/css/bundle";
+import "framework7/components/accordion/css";
+import "framework7/components/dialog/css";
+import "framework7/components/popover/css";
+import "framework7/components/preloader/css";
+import "framework7/components/progressbar/css";
+import "framework7/components/tabs/css";
+import "framework7/components/timeline/css";
 import "framework7-icons/css/framework7-icons.css";
 import "../../Content/newMobilePaneIosFrame.css";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
-import Framework7 from "framework7";
 import Accordion from "framework7/components/accordion";
 import Dialog from "framework7/components/dialog";
 import Popover from "framework7/components/popover";
 import Preloader from "framework7/components/preloader";
 import Progressbar from "framework7/components/progressbar";
 import Tabs from "framework7/components/tabs";
+import Framework7 from "framework7/lite";
 
+import { Decoder } from "../2047";
 import { HeaderModel } from "../HeaderModel";
 import { mhaStrings } from "../mhaStrings";
 import { Poster } from "../Poster";
@@ -512,10 +519,11 @@ function eventListener(event: MessageEvent): void {
     }
 }
 
-document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", async function(): Promise<void> {
     try {
         initializeFramework7();
         updateStatus(mhaStrings.mhaLoading);
+        await Decoder.initialize();
         window.addEventListener("message", eventListener, false);
         document.addEventListener("keydown", handlePopoverDismissalKeys);
         Poster.postMessageToParent("frameActive");

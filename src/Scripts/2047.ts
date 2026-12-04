@@ -1,8 +1,16 @@
-﻿import cptable from "codepage";
+﻿import type { CP$Module } from "codepage";
 
 import { Block } from "./Block";
 
 export class Decoder {
+    private static legacyCodepages: CP$Module | undefined;
+
+    public static async initialize(): Promise<void> {
+        if (!window.TextDecoder && !Decoder.legacyCodepages) {
+            Decoder.legacyCodepages = (await import(/* webpackChunkName: "legacy-codepages" */ "codepage")).default;
+        }
+    }
+
     // http://tools.ietf.org/html/rfc2047
     // http://tools.ietf.org/html/rfc2231
 
@@ -74,11 +82,11 @@ export class Decoder {
         if (window.TextDecoder) {
             return (new TextDecoder(Decoder.fixCharSet(charSet))).decode(new Uint8Array(hexArray).buffer);
         }
-        else if (cptable) {
-            return cptable.utils.decode(Decoder.getCodePage(charSet), hexArray);
+        else if (Decoder.legacyCodepages) {
+            return Decoder.legacyCodepages.utils.decode(Decoder.getCodePage(charSet), hexArray);
         }
 
-        throw new Error("decodeHexCodepage: no decoder found");
+        throw new Error("Character decoder is not initialized; await Decoder.initialize() before decoding");
     }
 
     // Javascript auto converted from C# implementation + improvements.

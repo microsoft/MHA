@@ -56,7 +56,8 @@ describe("ArchivedRow", () => {
         expect(valueUrl).not.toContain("<a href=");
     });
 
-    it("should encode RFC2047-decoded img payload instead of rendering executable HTML", () => {
+    it("should encode RFC2047-decoded img payload instead of rendering executable HTML", async () => {
+        await Decoder.initialize();
         const encodedPayload = "=?UTF-8?B?PGltZyBzcmM9eCBvbmVycm9yPWFsZXJ0KCdYU1MnKT4=?=";
         archivedRow.value = Decoder.clean2047Encoding(encodedPayload);
 

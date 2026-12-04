@@ -1,7 +1,14 @@
-import "@fluentui/web-components/web-components.min.js";
+import "@fluentui/web-components/accordion.js";
+import "@fluentui/web-components/accordion-item.js";
+import "@fluentui/web-components/badge.js";
+import "@fluentui/web-components/button.js";
+import "@fluentui/web-components/progress-bar.js";
+import "@fluentui/web-components/spinner.js";
 import "../../Content/fluentCommon.css";
 import "../../Content/newDesktopFrame.css";
+import "../fluentTheme";
 
+import { Decoder } from "../2047";
 import { HeaderModel } from "../HeaderModel";
 import { mhaStrings } from "../mhaStrings";
 import { Poster } from "../Poster";
@@ -244,7 +251,7 @@ function buildReceivedTab(viewModel: HeaderModel) {
             } else {
                 const progressClone = DomUtils.cloneTemplate("progress-icon-template");
 
-                // Set the progress value for fluent-progress
+                // Set the progress value for fluent-progress-bar
                 const percent = Number(row.percent.value ?? 0);
                 const progressElement = progressClone.querySelector(".hop-progress") as HTMLElement;
                 if (progressElement) {
@@ -457,10 +464,11 @@ function eventListener(event: MessageEvent): void {
 }
 
 // Initialize when DOM is ready
-document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", async function(): Promise<void> {
     try {
         initializeFluentUI();
         updateStatus(mhaStrings.mhaLoading);
+        await Decoder.initialize();
         window.addEventListener("message", eventListener, false);
         Poster.postMessageToParent("frameActive");
     }

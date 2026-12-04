@@ -1,5 +1,4 @@
-import { StackFrame, StackTraceOptions } from "stacktrace-js";
-import * as stackTrace from "stacktrace-js";
+import type { StackFrame, StackTraceOptions } from "stacktrace-js";
 
 import { diagnostics } from "./Diag";
 import { Errors } from "./Errors";
@@ -23,14 +22,10 @@ export class Stack {
     }
 
     private static async getExceptionStack(exception: unknown): Promise<StackFrame[]> {
-        let stack;
-        if (!Errors.isError(exception)) {
-            stack = await stackTrace.get(Stack.options);
-        } else {
-            stack = await stackTrace.fromError(exception as Error, Stack.options);
-        }
-
-        return stack;
+        // Capture the caller before awaiting the processor download.
+        const error = Errors.isError(exception) ? exception as Error : new Error();
+        const { default: stackTrace } = await import(/* webpackChunkName: "stacktrace" */ "stacktrace-js");
+        return stackTrace.fromError(error, Stack.options);
     }
 
     public static parse(exception: unknown, message: string | null, handler: (eventName: string, stack: string[]) => void): void {
@@ -49,7 +44,13 @@ export class Stack {
             handler(eventName, stack);
         }).catch((err) => {
             diagnostics.trackEvent({ name: "Errors.parse errback" });
-            stack = [JSON.stringify(exception, null, 2), "Parsing error:", JSON.stringify(err, null, 2)];
+            stack = [
+                Errors.getErrorMessage(exception),
+                Errors.getErrorStack(exception),
+                "Parsing error:",
+                Errors.getErrorMessage(err),
+                Errors.getErrorStack(err)
+            ];
             handler(eventName, stack);
         });
     }

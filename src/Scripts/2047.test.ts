@@ -6,6 +6,59 @@ import { Decoder } from "./2047";
 Object.assign(global, { TextDecoder, TextEncoder }); // eslint-disable-line @typescript-eslint/naming-convention
 
 describe("2047 Tests", () => {
+    test("decodes the supported legacy charsets when TextDecoder is unavailable", async () => {
+        const decoder = window.TextDecoder;
+        Object.defineProperty(window, "TextDecoder", { value: undefined, configurable: true });
+        try {
+            await Decoder.initialize();
+            expect(Decoder.decodeHexCodepage("UTF-8", [0xc3, 0xa9])).toBe("é");
+            expect(Decoder.decodeHexCodepage("US-ASCII", [0x41])).toBe("A");
+            expect(Decoder.decodeHexCodepage("ISO-8859-1", [0xe9])).toBe("é");
+            expect(Decoder.decodeHexCodepage("ISO-8859-8", [0xf9, 0xec, 0xe5, 0xed])).toBe("שלום");
+            expect(Decoder.decodeHexCodepage("WINDOWS-1252", [0x80])).toBe("€");
+            expect(Decoder.decodeHexCodepage("GB2312", [0xd6, 0xd0])).toBe("中");
+            expect(Decoder.decodeHexCodepage("EUC-KR", [0xb0, 0xa1])).toBe("가");
+            expect(Decoder.decodeHexCodepage("unrecognized-charset", [0xc3, 0xa9])).toBe("é");
+        } finally {
+            Object.defineProperty(window, "TextDecoder", { value: decoder, configurable: true });
+        }
+    });
+
+    test("does not load legacy codepages when native TextDecoder is available", async () => {
+        const loadCodepages = jest.fn(() => {
+            throw new Error("Legacy codepages must not be loaded");
+        });
+        jest.doMock("codepage", loadCodepages);
+        try {
+            await jest.isolateModulesAsync(async () => {
+                const { Decoder: isolatedDecoder } = await import("./2047");
+                await isolatedDecoder.initialize();
+                expect(isolatedDecoder.decodeHexCodepage("UTF-8", [0xc3, 0xa9])).toBe("é");
+                expect(loadCodepages).not.toHaveBeenCalled();
+            });
+        } finally {
+            jest.dontMock("codepage");
+        }
+    });
+
+    test("propagates legacy codepage loading failures", async () => {
+        const decoder = window.TextDecoder;
+        const failure = new Error("Legacy decoder download failed");
+        Object.defineProperty(window, "TextDecoder", { value: undefined, configurable: true });
+        jest.doMock("codepage", () => {
+            throw failure;
+        });
+        try {
+            await jest.isolateModulesAsync(async () => {
+                const { Decoder: isolatedDecoder } = await import("./2047");
+                await expect(isolatedDecoder.initialize()).rejects.toBe(failure);
+            });
+        } finally {
+            jest.dontMock("codepage");
+            Object.defineProperty(window, "TextDecoder", { value: decoder, configurable: true });
+        }
+    });
+
     test("RFC 2047 Tests", function () {
         // Tests from https://tools.ietf.org/html/rfc2047
         expect(Decoder.clean2047Encoding("=?US-ASCII?Q?Keith_Moore?= <moore@cs.utk.edu>")).toBe("Keith Moore <moore@cs.utk.edu>");

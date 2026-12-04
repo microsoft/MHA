@@ -109,11 +109,11 @@ call :SelectNodeVersion
 :: 3. Install npm packages
 echo 3. Install npm packages
 IF EXIST "%DEPLOYMENT_TARGET%\package.json" (
-  echo Running npm install --production
+  echo Running npm ci --omit=dev
   pushd "%DEPLOYMENT_TARGET%"
-  call :ExecuteCmd !NPM_CMD! install --production
+  call :ExecuteCmd !NPM_CMD! ci --omit=dev
   IF !ERRORLEVEL! NEQ 0 goto error
-  echo Completed npm install --production
+  echo Completed npm ci --omit=dev
   popd
 )
 

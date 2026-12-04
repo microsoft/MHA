@@ -30,8 +30,11 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: '26.13.0'
           cache: 'npm'
+
+      - name: Set up npm
+        run: npm install --global npm@12.0.2
 
       - name: NPM install, build
         env:
@@ -53,6 +56,8 @@ jobs:
             LICENSE
             README.md
             package.json
+            package-lock.json
+            tasks/prepareDependencies.ts
             .deployment
             deploy.cmd
             Web.config

@@ -7,6 +7,7 @@ export const mhaStrings = {
     mhaHeadersMissing: "Message was missing transport headers. If this is a sent item this may be expected.",
     mhaMessageMissing: "Message not located.",
     mhaRequestFailed: "Failed to retrieve headers.",
+    mhaDecoderFailed: "Failed to load the character decoder. Reload the page to try again.",
 
     // Status Messages for Actions
     mhaAnalyzed: "Headers analyzed successfully",

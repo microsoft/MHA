@@ -40,6 +40,7 @@ export class HeaderModel {
         const model = new HeaderModel();
 
         if (headers) {
+            await Decoder.initialize();
             model.parseHeaders(headers);
             await model.analyzeRules();
             Poster.postMessageToParent("modelToString", model.toString());

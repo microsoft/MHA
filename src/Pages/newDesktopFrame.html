@@ -31,16 +31,16 @@
             <div class="overlay" id="loading-overlay">
                 <div class="status-display">
                     <div id="status-message"></div>
-                    <fluent-progress-ring class="status-spinner"></fluent-progress-ring>
+                    <fluent-spinner class="status-spinner" size="small" aria-label="Loading"></fluent-spinner>
                 </div>
             </div>
             <div id="error-display" class="error-message" hidden>
-                <fluent-card class="error-card">
+                <div class="error-card">
                     <div class="error-content">
                         <span class="fluent-icon fluent-icon--error" aria-hidden="true"></span>
                         <div class="error-text"></div>
                     </div>
-                </fluent-card>
+                </div>
             </div>
             <div class="header-view" data-content="summary-view">
                 <div class="page-title">Summary</div>
@@ -184,7 +184,7 @@
                 <i class="fluent-icon fluent-icon--arrow-circle-down"></i>
             </div>
             <div class="progress-container">
-                <fluent-progress class="hop-progress"></fluent-progress>
+                <fluent-progress-bar class="hop-progress" aria-label="Relative hop delay"></fluent-progress-bar>
                 <div class="progress-description"></div>
             </div>
         </div>

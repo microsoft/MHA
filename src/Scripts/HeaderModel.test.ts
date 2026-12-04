@@ -1,5 +1,6 @@
 ﻿import { TextDecoder, TextEncoder } from "util";
 
+import { Decoder } from "./2047";
 import { HeaderModel } from "./HeaderModel";
 
 // Polyfill missing TextEncoder - https://stackoverflow.com/questions/68468203/why-am-i-getting-textencoder-is-not-defined-in-jest
@@ -7,6 +8,39 @@ import { HeaderModel } from "./HeaderModel";
 Object.assign(global, { TextDecoder, TextEncoder }); // eslint-disable-line @typescript-eslint/naming-convention
 
 describe("GetHeaderList Tests", () => {
+    test("waits for decoder initialization before parsing headers", async () => {
+        let release: (() => void) | undefined;
+        const ready = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        const initialize = jest.spyOn(Decoder, "initialize").mockReturnValue(ready);
+        const parse = jest.spyOn(HeaderModel.prototype, "parseHeaders");
+        try {
+            const pending = HeaderModel.create("Subject: =?UTF-8?B?w6k=?=");
+            expect(parse).not.toHaveBeenCalled();
+            if (!release) throw new Error("Decoder initialization gate was not created");
+            release();
+            const model = await pending;
+            expect(model.toString()).toContain("é");
+        } finally {
+            initialize.mockRestore();
+            parse.mockRestore();
+        }
+    });
+
+    test("propagates decoder initialization failure without parsing headers", async () => {
+        const failure = new Error("Legacy decoder download failed");
+        const initialize = jest.spyOn(Decoder, "initialize").mockRejectedValue(failure);
+        const parse = jest.spyOn(HeaderModel.prototype, "parseHeaders");
+        try {
+            await expect(HeaderModel.create("Subject: example")).rejects.toBe(failure);
+            expect(parse).not.toHaveBeenCalled();
+        } finally {
+            initialize.mockRestore();
+            parse.mockRestore();
+        }
+    });
+
     test("h1", () => {
         const headerList = HeaderModel.getHeaderList(
             "Subject: =?UTF-8?B?8J+PiCAgMjAxOSdzIE5vLjEgUmVjcnVpdCwgVGhlIFdvcmxkJ3Mg?=\n" +

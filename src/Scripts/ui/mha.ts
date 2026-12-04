@@ -5,7 +5,9 @@ import "../../Content/fluentCommon.css";
 import "../../Content/Office.css";
 import "../../Content/classicDesktopFrame.css";
 
+import { Decoder } from "../2047";
 import { diagnostics } from "../Diag";
+import { Errors } from "../Errors";
 import { HeaderModel } from "../HeaderModel";
 import { mhaStrings } from "../mhaStrings";
 import { Strings } from "../Strings";
@@ -135,12 +137,22 @@ function copy() {
     document.getElementById("copyButton")?.focus();
 }
 
-document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", async function(): Promise<void> {
     diagnostics.set("API used", "standalone");
     initializeStandaloneAbout();
     table = new Table();
     table.initializeTableUI();
     table.makeResizablePane("inputHeaders", "sectionHeader", mhaStrings.mhaPrompt, () => true);
+
+    try {
+        await Decoder.initialize();
+    } catch (error) {
+        Errors.log(error, mhaStrings.mhaDecoderFailed);
+        DomUtils.setText("#status", mhaStrings.mhaDecoderFailed);
+        DomUtils.removeClass("#response", "hiddenElement");
+        DomUtils.removeClass("#status", "hiddenElement");
+        return;
+    }
 
     (document.querySelector("#analyzeButton") as HTMLButtonElement).onclick = analyze;
     (document.querySelector("#clearButton") as HTMLButtonElement).onclick = clear;
