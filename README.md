@@ -90,9 +90,12 @@ For both IOS and Android click open an email, then press the three dots under th
 
 ### Install and prereqs
 
-1. Ensure [node.js (LTS)](https://nodejs.org/en) is installed
+1. Install [Node.js](https://nodejs.org/en) 22.22.2+, 24.15.0+, or 26+ and npm 12.0.2+.
+   Use an LTS release; the supported ranges are recorded in `package.json`.
 1. Clone the repo to your local drive
-1. Run the following to install packages: `npm install`
+1. Install the committed dependency versions: `npm ci`
+
+Supported browsers must provide ES2022.
 
 ### Manual build
 

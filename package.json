@@ -4,11 +4,12 @@
   "description": "Message Header Analyzer",
   "type": "module",
   "engines": {
-    "node": ">=18.12.0",
-    "npm": ">=8.19.2"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0",
+    "npm": ">=12.0.2"
   },
   "private": true,
   "scripts": {
+    "postinstall": "node tasks/prepareDependencies.ts",
     "clean": "node tasks/clean.js",
     "watch": "webpack --watch --mode=development",
     "build": "webpack --mode=production --env=prod",
@@ -87,7 +88,6 @@
     "@fluentui/tokens": "1.0.0-alpha.25",
     "@fluentui/web-components": "^3.2.5",
     "@microsoft/applicationinsights-web": "^3.4.3",
-    "@microsoft/office-js": "^1.1.110",
     "codepage": "^1.15.0",
     "dayjs": "^1.11.23",
     "framework7": "^9.3.0",
@@ -100,13 +100,26 @@
   "overrides": {
     "@azure/msal-node": "7.1.0",
     "adm-zip": "0.6.1",
+    "cross-spawn": "7.0.6",
+    "glob@>=9": "14.0.6",
+    "jest-environment-jsdom": {
+      "jsdom": "27.4.0"
+    },
     "launch-editor": "2.14.2",
+    "minimatch@>=7": "11.0.9",
     "qs": "6.16.1",
-    "serialize-javascript": "<=7.1.2",
+    "serialize-javascript": "7.1.3",
+    "test-exclude": "8.0.0",
     "uuid": "^14.0.1",
     "brace-expansion@<3": "2.1.7",
     "brace-expansion@>=3 <4": "3.0.6",
     "brace-expansion@>=4": "5.0.12"
+  },
+  "allowScripts": {
+    "@azure/msal-node-extensions": false,
+    "@microsoft/m365agentstoolkit-cli": false,
+    "unrs-resolver@1.12.2": true,
+    "keytar@7.9.0": true
   },
   "-vs-binding": {
     "BeforeBuild": [

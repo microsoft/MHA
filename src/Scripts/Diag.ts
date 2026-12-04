@@ -1,5 +1,4 @@
 import { ApplicationInsights, ICustomProperties, IEventTelemetry, ITelemetryItem } from "@microsoft/applicationinsights-web";
-import stackTrace from "stacktrace-js";
 
 import { aikey } from "./aikey";
 import { getBuildInfo, isLocalBuild } from "./BuildInfo";
@@ -49,12 +48,22 @@ class Diag {
                 // custom data for the ExceptionData type lives in a different place
                 // Log an extra event with parsed stack frame
                 if (envelope.baseData["exceptions"].length > 0) {
-                    stackTrace.fromError(envelope.baseData["exceptions"][0])
-                        .then((stackframes: stackTrace.StackFrame[]): void => {
+                    const exception = envelope.baseData["exceptions"][0] as Error;
+                    void import(/* webpackChunkName: "stacktrace" */ "stacktrace-js")
+                        .then(({ default: stackTrace }) => stackTrace.fromError(exception))
+                        .then((stackframes): void => {
                             this.appInsights.trackEvent({
                                 name: "Exception Details", properties: {
                                     stack: stackframes,
-                                    error: (envelope && envelope.baseData) ? envelope.baseData["exceptions"][0] : ""
+                                    error: exception
+                                }
+                            });
+                        })
+                        .catch((error: Error): void => {
+                            this.appInsights.trackEvent({
+                                name: "Exception Details failed", properties: {
+                                    message: error.message,
+                                    stack: error.stack
                                 }
                             });
                         });

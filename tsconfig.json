@@ -2,6 +2,9 @@
   "compilerOptions": {
     "outDir": "./dist/",
     "moduleResolution": "bundler",
+    "paths": {
+      "dom7": ["./node_modules/dom7/dom7.d.ts"]
+    },
     "module": "ES2022",
     "target": "ES2022",
     "lib": ["ES2022", "DOM"],

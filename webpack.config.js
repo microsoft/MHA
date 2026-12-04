@@ -221,6 +221,10 @@ export default async (env, options) => {
         module: {
             rules: [
                 {
+                    test: /[\\/]node_modules[\\/]codepage[\\/]cptable\.js$/,
+                    use: [path.resolve(__dirname, "tasks/codepageTablesLoader.ts")]
+                },
+                {
                     test: /\.tsx?$/,
                     use: [{
                         loader: "ts-loader",
@@ -233,7 +237,13 @@ export default async (env, options) => {
                     exclude: /node_modules/,
                 },
                 { test: /\.css$/i, use: [MiniCssExtractPlugin.loader, "css-loader"] },
-                { test: /\.js$/, enforce: "pre", use: ["source-map-loader"] },
+                {
+                    test: /\.js$/,
+                    enforce: "pre",
+                    // Published Fluent UI maps reference sources missing from its npm package.
+                    exclude: /[\\/]node_modules[\\/]@fluentui[\\/]web-components[\\/]/,
+                    use: ["source-map-loader"]
+                },
                 {
                     test: /\.(gif|jpg|jpeg|png|svg)$/i,
                     type: "asset/resource",
@@ -282,22 +292,30 @@ export default async (env, options) => {
                     // Office/Microsoft specific libraries
                     office: {
                         test: /[\\/]node_modules[\\/](office-addin|@microsoft)[\\/]/,
-                        name: "office-libs",
+                        name: false,
                         priority: 25,
                         reuseExistingChunk: true,
                     },
                     // Utilities and smaller libraries
                     vendor: {
                         test: /[\\/]node_modules[\\/]/,
-                        name: "vendors",
+                        name: false,
                         priority: 20,
                         reuseExistingChunk: true,
                         maxSize: 200000, // 200KB - more aggressive splitting
                         minSize: 30000, // 30KB minimum
                     },
+                    // Preserve the shared stylesheet cascade and inherited typography.
+                    commonStyles: {
+                        type: "css/mini-extract",
+                        name: "common",
+                        minChunks: 2,
+                        priority: 15,
+                        reuseExistingChunk: true,
+                    },
                     // Common code between entry points
                     common: {
-                        name: "common",
+                        name: false,
                         minChunks: 2,
                         priority: 10,
                         reuseExistingChunk: true,
@@ -408,6 +426,7 @@ export default async (env, options) => {
     // Production-specific optimizations
     if (isProduction) {
         console.log("🏭 Applying production optimizations...");
+        config.resolve.alias["framework7/css$"] = path.resolve(__dirname, "node_modules/framework7/framework7.min.css");
         // Remove console.log statements in production
         config.optimization.minimizer = [
             "...",
@@ -426,7 +445,7 @@ export default async (env, options) => {
 
         // Production-specific optimization
         config.optimization.usedExports = true;
-        config.optimization.sideEffects = false;
+        config.optimization.sideEffects = true;
     } else {
         console.log("🛠️ Applying development optimizations...");
         // Development-specific optimizations
