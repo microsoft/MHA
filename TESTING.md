@@ -29,6 +29,13 @@ validation, not a separate external build requirement. Do not copy installed
 dependencies, disable lifecycle scripts, or use force/legacy-peer-deps to make
 the clean-install check pass.
 
+Registry tarball URLs in the lockfile use npm's portable
+`https://registry.npmjs.org/` form, which npm maps to the configured registry.
+Do not commit feed-specific tarball URLs or relax `allow-remote` to install them.
+Check fresh installations with `--allow-remote=none` as well as the normal
+internal registry configuration. `tasks/packageLock.test.ts` protects this
+registry portability.
+
 The install-time Framework7 declaration correction has focused regression tests
 in `tasks/prepareDependencies.test.ts`. These check exact correction, idempotency,
 and explicit failure when upstream declarations or the package version change.
