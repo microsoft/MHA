@@ -1,0 +1,102 @@
+name: Nightly parser fuzzing
+
+on:
+  schedule:
+    - cron: '37 8 * * *'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Campaign duration in minutes (1-120)
+        default: '30'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-parser-fuzzing
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: windows-latest
+    timeout-minutes: 140
+    outputs:
+      findings: ${{ steps.findings.outputs.present }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26.13.0'
+          cache: npm
+      - name: Set up npm
+        run: npm install --global npm@12.0.2
+      - name: Install dependencies
+        run: npm ci
+      - name: Run campaign
+        env:
+          FUZZ_MINUTES: ${{ inputs.minutes || '30' }}
+        shell: pwsh
+        run: |
+          $minutes = 0
+          if (-not [int]::TryParse($env:FUZZ_MINUTES, [ref]$minutes) -or $minutes -lt 1 -or $minutes -gt 120) {
+            throw 'Duration must be an integer from 1 to 120 minutes'
+          }
+          npm run fuzz -- --minutes $minutes
+          exit $LASTEXITCODE
+      - name: Detect findings
+        id: findings
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path 'Pages/fuzz/report.json') {
+            $report = Get-Content 'Pages/fuzz/report.json' -Raw | ConvertFrom-Json
+            if ($report.findings.Count -gt 0) {
+              'present=true' >> $env:GITHUB_OUTPUT
+            }
+          }
+      - name: Save fuzz logs and replay reports
+        if: always() && hashFiles('Pages/fuzz/**') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-results
+          path: Pages/fuzz
+          if-no-files-found: error
+          retention-days: 30
+
+  report:
+    needs: fuzz
+    if: always() && needs.fuzz.outputs.findings == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26.13.0'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: fuzz-results
+          path: Pages/fuzz
+      - name: File or update assigned bugs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tasks/reportFuzz.ts

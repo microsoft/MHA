@@ -24,9 +24,6 @@ export class Received extends DataTable {
             // Strip linefeeds first
             receivedHeader = receivedHeader.replace(/\r|\n|\r\n/g, " ");
 
-            // Some bad dates don't wrap UTC in paren - fix that first
-            receivedHeader = receivedHeader.replace(/UTC|\(UTC\)/gi, "(UTC)");
-
             // Read out the date first, then clear it from the string
             let iDate = receivedHeader.lastIndexOf(";");
 
@@ -45,7 +42,8 @@ export class Received extends DataTable {
             }
 
             if (iDate !== -1 && receivedHeader.length !== iDate + 1) {
-                const dateField = receivedHeader.substring(iDate + 1);
+                // Some bad dates don't wrap UTC in paren.
+                const dateField = receivedHeader.substring(iDate + 1).replace(/UTC|\(UTC\)/gi, "(UTC)");
                 receivedHeader = receivedHeader.substring(0, iDate);
                 const parsedDate: DateWithNum = MHADates.parseDate(dateField);
 
@@ -205,7 +203,7 @@ export class Received extends DataTable {
         this.rows.reverse();
 
         // Parse rows and compute values needed for the "Delay" column
-        let iStartTime = 0;
+        let iStartTime: number | undefined;
         let iEndTime = 0;
         let iLastTime = NaN;
         let iDelta = 0; // This will be the sum of our positive deltas
@@ -217,7 +215,7 @@ export class Received extends DataTable {
                     iDelta += dateNum - iLastTime;
                 }
 
-                iStartTime = iStartTime || dateNum;
+                iStartTime ??= dateNum;
                 iEndTime = dateNum;
                 iLastTime = dateNum;
             }
@@ -245,7 +243,7 @@ export class Received extends DataTable {
         });
 
         // Total time is still last minus first, even if negative.
-        return iEndTime !== iStartTime ? Received.computeTime(iEndTime, iStartTime) : "";
+        return iStartTime !== undefined && iEndTime !== iStartTime ? Received.computeTime(iEndTime, iStartTime) : "";
     }
 
     public override toString(): string {

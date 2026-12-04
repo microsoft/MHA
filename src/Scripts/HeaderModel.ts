@@ -76,12 +76,13 @@ export class HeaderModel {
 
                 // Recognizing a header:
                 // - First colon comes before first white space.
+                // - Field names allow printable ASCII except colon (RFC 5322, 2.2).
                 // - We're not strictly honoring white space folding because initial white space
                 // - is commonly lost. Instead, we heuristically assume that space before a colon must have been folded.
                 // This expression will give us:
                 // match[1] - everything before the first colon, assuming no spaces (header).
                 // match[2] - everything after the first colon (value).
-                const match: RegExpMatchArray | null = line.match(/(^[\w-.]*?): ?(.*)/);
+                const match: RegExpMatchArray | null = line.match(/^([\x21-\x39\x3b-\x7e]+): ?(.*)/);
 
                 // There's one false positive we might get: if the time in a Received header has been
                 // folded to the next line, the line might start with something like "16:20:05 -0400".
