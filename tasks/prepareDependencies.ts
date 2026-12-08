@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 const frameworkDirectory = join(process.cwd(), "node_modules", "framework7");
 const frameworkPackage = JSON.parse(readFileSync(join(frameworkDirectory, "package.json"), "utf8")) as { version: string };
-if (frameworkPackage.version !== "9.3.0") {
+if (frameworkPackage.version !== "9.4.0") {
     throw new Error("Review the Framework7 declaration correction for the installed version");
 }
 

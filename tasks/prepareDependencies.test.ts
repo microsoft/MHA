@@ -20,7 +20,7 @@ beforeEach(() => {
     const frameworkDirectory = join(directory, "node_modules", "framework7");
     const sheetDirectory = join(frameworkDirectory, "components", "sheet");
     mkdirSync(sheetDirectory, { recursive: true });
-    writeFileSync(join(frameworkDirectory, "package.json"), JSON.stringify({ version: "9.3.0" }));
+    writeFileSync(join(frameworkDirectory, "package.json"), JSON.stringify({ version: "9.4.0" }));
     declarationPath = join(sheetDirectory, "sheet.d.ts");
 });
 
@@ -46,7 +46,7 @@ test("rejects unexpected declaration content without modifying it", () => {
 });
 
 test("requires review when the Framework7 version changes", () => {
-    writeFileSync(join(directory, "node_modules", "framework7", "package.json"), JSON.stringify({ version: "9.4.0" }));
+    writeFileSync(join(directory, "node_modules", "framework7", "package.json"), JSON.stringify({ version: "9.5.0" }));
     writeFileSync(declarationPath, original);
     const result = runPreparation();
     expect(result.status).not.toBe(0);
