@@ -4,6 +4,95 @@ import { expect } from "@jest/globals";
 import { ForefrontAntiSpamReport } from "./ForefrontAntispam";
 import { Header } from "./Header";
 
+describe("Forefront documented decoder", () => {
+    test.each([
+        ["SFV", "BLK", "Filtering skipped; blocked by the user's Blocked Senders list."],
+        ["SFV", "NSPM", "Marked as nonspam by spam filtering; sent to the intended recipients."],
+        ["SFV", "SFE", "Filtering skipped; allowed by the user's Safe Senders list."],
+        ["SFV", "SKA", "Spam filtering skipped; delivered to the Inbox because an anti-spam policy allowed the sender or domain."],
+        ["SFV", "SKB", "Marked as spam because an anti-spam policy blocked the sender or domain."],
+        ["SFV", "SKI", "Spam filtering skipped; source IP address is in the connection filter policy's IP Allow List."],
+        ["SFV", "SKN", "Spam filtering bypassed by an Exchange mail flow rule."],
+        ["SFV", "SKQ", "Released from quarantine; sent to the intended recipients."],
+        ["SFV", "SKS", "Marked as spam before filtering by a mail flow rule or on-premises hybrid Exchange; stamped only when that request is honored."],
+        ["SFV", "SPM", "Marked as spam by spam filtering."],
+        ["IPV", "CAL", "Spam filtering skipped; source IP address is in the IP Allow List."],
+        ["IPV", "NLI", "IP address was not found on any IP reputation list."],
+        ["CAT", "AMP", "Anti-malware."],
+        ["CAT", "BIMP", "Brand impersonation (Defender for Office 365)."],
+        ["CAT", "BULK", "Bulk."],
+        ["CAT", "DIMP", "Domain impersonation (Defender for Office 365)."],
+        ["CAT", "FTBP", "Anti-malware common attachments filter."],
+        ["CAT", "GIMP", "Mailbox intelligence impersonation (Defender for Office 365)."],
+        ["CAT", "HPHSH", "High confidence phishing."],
+        ["CAT", "HPHISH", "High confidence phishing."],
+        ["CAT", "HSPM", "High confidence spam."],
+        ["CAT", "INTOS", "Intra-Organization phishing."],
+        ["CAT", "MALW", "Malware."],
+        ["CAT", "OSPM", "Outbound spam."],
+        ["CAT", "PHSH", "Phishing."],
+        ["CAT", "SAP", "Safe Attachments (Defender for Office 365)."],
+        ["CAT", "SPM", "Spam."],
+        ["CAT", "SPOOF", "Spoofing."],
+        ["CAT", "UIMP", "User impersonation (Defender for Office 365)."],
+        ["SRV", "BULK", "Bulk email identified by spam filtering and the BCL threshold; marked as spam when MarkAsSpamBulkMail is On (the default)."],
+        ["SFTY", "9.19", "Domain impersonation; domain impersonation safety tip added if enabled."],
+        ["SFTY", "9.20", "User impersonation; user impersonation safety tip added if enabled."],
+        ["SFTY", "9.25", "First contact safety tip; might indicate a suspicious or phishing message."]
+    ])("explains %s:%s while retaining its code and source", (field, code, meaning) => {
+        const report = new ForefrontAntiSpamReport();
+        const source = `${field}:${code};CUSTOM:keep;`;
+        report.add(new Header("X-Forefront-Antispam-Report", source));
+        const row = report.rows.find((candidate) => candidate.header === field);
+        const expected = `${code} (${meaning})`;
+        expect(row?.value).toBe(expected);
+        expect(row?.valueUrl).toContain("https://docs.microsoft.com/en-us/microsoft-365/security/office-365-security/anti-spam-message-headers");
+        expect(report.toString()).toContain(`${row?.label}: ${expected}`);
+        expect(report.source).toBe(source);
+        expect(report.rows.find((candidate) => candidate.header === "source")?.value).toBe(source);
+        expect(report.unparsed).toBe("CUSTOM:keep;");
+    });
+
+    test("matches field and code case and surrounding value whitespace without rewriting the code", () => {
+        const report = new ForefrontAntiSpamReport();
+        report.addInternal("sfv: nSpM ");
+        expect(report.rows.find((row) => row.header === "SFV")?.value).toBe(
+            " nSpM  (Marked as nonspam by spam filtering; sent to the intended recipients.)"
+        );
+        expect(report.source).toBe("sfv: nSpM ");
+    });
+
+    test("keeps unknown, empty, absent and diagnostic values unchanged and HTML encoded", () => {
+        const report = new ForefrontAntiSpamReport();
+        const source = "SFV:<img src=x onerror='x'>&;IPV:constructor;CAT:NONE;SRV:;SFS:(123);ENG:(456);DIR:INB;CUSTOM:keep;";
+        report.addInternal(source);
+        expect(report.rows.find((row) => row.header === "SFV")?.value).toBe("<img src=x onerror='x'>&");
+        expect(report.rows.find((row) => row.header === "SFV")?.valueUrl).toContain("&lt;img src=x onerror='x'&gt;&amp;");
+        expect(report.rows.find((row) => row.header === "IPV")?.value).toBe("constructor");
+        expect(report.rows.find((row) => row.header === "CAT")?.value).toBe("NONE");
+        expect(report.rows.find((row) => row.header === "SRV")?.value).toBe("");
+        expect(report.rows.find((row) => row.header === "SFTY")?.value).toBe("");
+        expect(report.rows.find((row) => row.header === "SFS")?.value).toBe("(123)");
+        expect(report.rows.find((row) => row.header === "DIR")?.value).toBe("INB (Inbound message)");
+        expect(report.source).toBe(source);
+        expect(report.rows.find((row) => row.header === "source")?.value).toBe(source);
+        expect(report.rows.find((row) => row.header === "source")?.valueUrl).toContain("&lt;img");
+        expect(report.unparsed).toBe("ENG:(456);CUSTOM:keep;");
+    });
+
+    test("encodes descriptions through the existing row link mechanism", () => {
+        const report = new ForefrontAntiSpamReport();
+        report.parse("SFV:BLK;IPV:FUTURE;CAT:FUTURE;SRV:FUTURE;SFTY:9.99;");
+        expect(report.rows.find((row) => row.header === "SFV")?.valueUrl).toContain(
+            "BLK (Filtering skipped; blocked by the user's Blocked Senders list.)</a>"
+        );
+        for (const field of ["IPV", "CAT", "SRV"]) {
+            expect(report.rows.find((row) => row.header === field)?.value).toBe("FUTURE");
+        }
+        expect(report.rows.find((row) => row.header === "SFTY")?.value).toBe("9.99");
+    });
+});
+
 describe("Forefront directionality", () => {
     test.each([
         ["DIR:INB;", "INB (Inbound message)"],
@@ -96,15 +185,15 @@ describe("forefront antiSpam Tests", () => {
             "header": "SFV",
             "headerName": "X-Forefront-Antispam-Report",
             "label": "Spam Filtering Verdict",
-            "value": "NSPM",
-            "valueUrl": "<a href = 'https://docs.microsoft.com/en-us/microsoft-365/security/office-365-security/anti-spam-message-headers' target = '_blank'>NSPM</a>"
+            "value": "NSPM (Marked as nonspam by spam filtering; sent to the intended recipients.)",
+            "valueUrl": "<a href = 'https://docs.microsoft.com/en-us/microsoft-365/security/office-365-security/anti-spam-message-headers' target = '_blank'>NSPM (Marked as nonspam by spam filtering; sent to the intended recipients.)</a>"
         },
         {
             "header": "IPV",
             "headerName": "X-Forefront-Antispam-Report",
             "label": "IP Filter Verdict",
-            "value": "NLI",
-            "valueUrl": "<a href = 'https://docs.microsoft.com/en-us/microsoft-365/security/office-365-security/anti-spam-message-headers' target = '_blank'>NLI</a>"
+            "value": "NLI (IP address was not found on any IP reputation list.)",
+            "valueUrl": "<a href = 'https://docs.microsoft.com/en-us/microsoft-365/security/office-365-security/anti-spam-message-headers' target = '_blank'>NLI (IP address was not found on any IP reputation list.)</a>"
         },
         {
             "header": "H",
@@ -241,15 +330,15 @@ describe("forefront antiSpam spam", () => {
             "header": "SFV",
             "headerName": "X-Forefront-Antispam-Report",
             "label": "Spam Filtering Verdict",
-            "value": "NSPM",
-            "valueUrl": "<a href = 'https://docs.microsoft.com/en-us/microsoft-365/security/office-365-security/anti-spam-message-headers' target = '_blank'>NSPM</a>"
+            "value": "NSPM (Marked as nonspam by spam filtering; sent to the intended recipients.)",
+            "valueUrl": "<a href = 'https://docs.microsoft.com/en-us/microsoft-365/security/office-365-security/anti-spam-message-headers' target = '_blank'>NSPM (Marked as nonspam by spam filtering; sent to the intended recipients.)</a>"
         },
         {
             "header": "IPV",
             "headerName": "X-Forefront-Antispam-Report",
             "label": "IP Filter Verdict",
-            "value": "NLI",
-            "valueUrl": "<a href = 'https://docs.microsoft.com/en-us/microsoft-365/security/office-365-security/anti-spam-message-headers' target = '_blank'>NLI</a>"
+            "value": "NLI (IP address was not found on any IP reputation list.)",
+            "valueUrl": "<a href = 'https://docs.microsoft.com/en-us/microsoft-365/security/office-365-security/anti-spam-message-headers' target = '_blank'>NLI (IP address was not found on any IP reputation list.)</a>"
         },
         {
             "header": "H",

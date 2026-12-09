@@ -18,6 +18,7 @@ import { Row } from "../row/Row";
 import { SummaryRow } from "../row/SummaryRow";
 import { TabNavigation } from "../TabNavigation";
 import { DomUtils } from "./domUtils";
+import { createRawHeader } from "./rawHeader";
 import { ViolationUI } from "./ViolationUI";
 import { RuleViolation, ViolationGroup } from "../rules/types/AnalysisTypes";
 import { escapeAndHighlight, getViolationsForRow } from "../rules/ViolationUtils";
@@ -383,7 +384,11 @@ function buildAntispamTab(viewModel: HeaderModel) {
         antispamList.appendChild(antispamTable);
 
         viewModel.forefrontAntiSpamReport.rows.forEach((antispamrow: Row) => {
-            antispamTbody.appendChild(createRow("table-row-template",antispamrow, viewModel.violationGroups));
+            if (antispamrow.header === "source") {
+                if (antispamrow.value) antispamList.appendChild(createRawHeader(antispamrow.headerName, antispamrow.value));
+            } else {
+                antispamTbody.appendChild(createRow("table-row-template", antispamrow, viewModel.violationGroups));
+            }
         });
     }
 
@@ -399,7 +404,11 @@ function buildAntispamTab(viewModel: HeaderModel) {
         antispamList.appendChild(antispamTable);
 
         viewModel.antiSpamReport.rows.forEach((antispamrow: Row) => {
-            antispamTbody.appendChild(createRow("table-row-template", antispamrow, viewModel.violationGroups));
+            if (antispamrow.header === "source") {
+                if (antispamrow.value) antispamList.appendChild(createRawHeader(antispamrow.headerName, antispamrow.value));
+            } else {
+                antispamTbody.appendChild(createRow("table-row-template", antispamrow, viewModel.violationGroups));
+            }
         });
     }
 }

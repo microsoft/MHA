@@ -53,6 +53,32 @@ describe("Table", () => {
         expect(table["viewModel"]).toEqual(viewModel);
     });
 
+    it.each([
+        ["forefrontAntiSpamReport", "X-Forefront-Antispam-Report", "SFV:NSPM;(null);FUTURE:<img src=x onerror=alert(1)>;"],
+        ["antiSpamReport", "X-Microsoft-Antispam", "BCL:1;(null);FUTURE:<img src=x onerror=alert(1)>;"]
+    ])("shows the original %s header once in a collapsed disclosure", async (tableId, headerName, source) => {
+        const model = await HeaderModel.create(`${headerName}: ${source}`);
+        table.rebuildSections(model);
+
+        const section = document.getElementById(tableId)!;
+        const details = section.querySelector("details");
+        expect(details).not.toBeNull();
+        expect(details?.open).toBe(false);
+        expect(details?.querySelector("summary")?.textContent).toContain(headerName);
+        expect(details?.querySelector("code")?.textContent).toBe(`${headerName}: ${source}`);
+        expect(section.querySelector("img")).toBeNull();
+        expect(section.querySelectorAll("details")).toHaveLength(1);
+        const rows = section.querySelectorAll("tr");
+        expect(rows.item(rows.length - 1)).toBe(details?.closest("tr"));
+        expect(Array.from(section.querySelectorAll(".summaryHeader"), cell => cell.textContent)).not.toContain("Source header");
+        expect(model.toString()).toContain(`Source header: ${source}`);
+
+        table.rebuildSections(model);
+        expect(section.querySelectorAll("details")).toHaveLength(1);
+        table.rebuildSections(await HeaderModel.create("Subject: no antispam headers"));
+        expect(section.querySelector("details")).toBeNull();
+    });
+
     it("shows unparsed Received information as text without inventing a host", async () => {
         const information = "(qmail 47739 invoked by uid 1001 <img src=x onerror=alert(1)>)";
         const model = await HeaderModel.create(`Received: ${information}; 29 Jan 2022 20:18:48 -0000`);
