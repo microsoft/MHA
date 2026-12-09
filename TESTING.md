@@ -23,6 +23,12 @@ This document describes MHA testing policy, local test execution, coverage requi
 5. Run tests: `npm test`
 6. Check TypeScript, including dependency declarations: `npx tsc --noEmit`
 
+Stack comparison tests assert application frames and their order, not optional
+Node-internal scheduling frames. The test-only `stacksEqual` matcher normalizes
+those runtime frames alongside Jest internals; production stack capture is
+unchanged. Its regression tests ensure missing, changed, or reordered application
+frames still fail comparisons.
+
 Dependency changes must also pass `npm ci` using an empty npm cache in a separate
 checkout with the normal internal registry configuration. This is local/internal
 validation, not a separate external build requirement. Do not copy installed

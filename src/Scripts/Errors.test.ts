@@ -22,8 +22,7 @@ describe("Errors.parse Tests", () => {
     test("stringError", done => {
         testParse(done, "stringError", "message", "message : stringError", [
             "testParse (src\\Scripts\\Errors.test.ts)",
-            "Object.<anonymous> (src\\Scripts\\Errors.test.ts)",
-            "processTicksAndRejections (node:internal/process/task_queues)"
+            "Object.<anonymous> (src\\Scripts\\Errors.test.ts)"
         ]);
     });
 
@@ -35,8 +34,7 @@ describe("Errors.parse Tests", () => {
         catch (error) {
             testParse(done, error, null, "document.notAFunction is not a function",
                 [
-                    "Object.<anonymous> (src\\Scripts\\Errors.test.ts)",
-                    "processTicksAndRejections (node:internal/process/task_queues)"
+                    "Object.<anonymous> (src\\Scripts\\Errors.test.ts)"
                 ]);
         }
     });
@@ -49,8 +47,7 @@ describe("Errors.parse Tests", () => {
             testParse(done, error, "message", "message : 42",
                 [
                     "testParse (src\\Scripts\\Errors.test.ts)",
-                    "Object.<anonymous> (src\\Scripts\\Errors.test.ts)",
-                    "processTicksAndRejections (node:internal/process/task_queues)"
+                    "Object.<anonymous> (src\\Scripts\\Errors.test.ts)"
                 ]);
         }
     });
@@ -68,8 +65,7 @@ describe("Errors.parse Tests", () => {
                 "}",
                 [
                     "testParse (src\\Scripts\\Errors.test.ts)",
-                    "Object.<anonymous> (src\\Scripts\\Errors.test.ts)",
-                    "processTicksAndRejections (node:internal/process/task_queues)"
+                    "Object.<anonymous> (src\\Scripts\\Errors.test.ts)"
                 ]);
         }
     });
@@ -82,8 +78,7 @@ describe("Errors.parse Tests", () => {
             testParse(done, error, null, "Unknown exception",
                 [
                     "testParse (src\\Scripts\\Errors.test.ts)",
-                    "Object.<anonymous> (src\\Scripts\\Errors.test.ts)",
-                    "processTicksAndRejections (node:internal/process/task_queues)"
+                    "Object.<anonymous> (src\\Scripts\\Errors.test.ts)"
                 ]);
         }
     });
@@ -91,32 +86,28 @@ describe("Errors.parse Tests", () => {
     test("null error and string message", done => {
         testParse(done, null, "message", "message", [
             "testParse (src\\Scripts\\Errors.test.ts)",
-            "Object.<anonymous> (src\\Scripts\\Errors.test.ts)",
-            "processTicksAndRejections (node:internal/process/task_queues)"
+            "Object.<anonymous> (src\\Scripts\\Errors.test.ts)"
         ]);
     });
 
     test("null error and null message", done => {
         testParse(done, null, null, "Unknown exception", [
             "testParse (src\\Scripts\\Errors.test.ts)",
-            "Object.<anonymous> (src\\Scripts\\Errors.test.ts)",
-            "processTicksAndRejections (node:internal/process/task_queues)"
+            "Object.<anonymous> (src\\Scripts\\Errors.test.ts)"
         ]);
     });
 
     test("new Error()", done => {
         const brokenError = new Error();
         testParse(done, brokenError, null, "Unknown exception", [
-            "Object.<anonymous> (src\\Scripts\\Errors.test.ts)",
-            "processTicksAndRejections (node:internal/process/task_queues)"
+            "Object.<anonymous> (src\\Scripts\\Errors.test.ts)"
         ]);
     });
 
     test("integer error and string message", done => {
         testParse(done, 42, "message", "message : 42", [
             "testParse (src\\Scripts\\Errors.test.ts)",
-            "Object.<anonymous> (src\\Scripts\\Errors.test.ts)",
-            "processTicksAndRejections (node:internal/process/task_queues)"
+            "Object.<anonymous> (src\\Scripts\\Errors.test.ts)"
         ]);
     });
 });
