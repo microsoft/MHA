@@ -4,6 +4,11 @@ import { Header } from "./Header";
 import { Row } from "./Row";
 
 export class ForefrontAntiSpamReport extends AntiSpamReport {
+    private static readonly directions: ReadonlyMap<string, string> = new Map([
+        ["INB", mhaStrings.mhaDirectionInbound],
+        ["OUT", mhaStrings.mhaDirectionOutbound],
+        ["INT", mhaStrings.mhaDirectionInternal]
+    ]);
     public override readonly tableName: string = "forefrontAntiSpamReport";
     public override readonly displayName: string = mhaStrings.mhaForefrontAntiSpamReport;
     public override readonly tag: string = "FFAS";
@@ -11,6 +16,7 @@ export class ForefrontAntiSpamReport extends AntiSpamReport {
         new Row("ARC", mhaStrings.mhaArc, "X-Forefront-Antispam-Report"),
         new Row("CTRY", mhaStrings.mhaCountryRegion, "X-Forefront-Antispam-Report"),
         new Row("LANG", mhaStrings.mhaLang, "X-Forefront-Antispam-Report"),
+        new Row("DIR", mhaStrings.mhaDirection, "X-Forefront-Antispam-Report"),
         new Row("SCL", mhaStrings.mhaScl, "X-MS-Exchange-Organization-SCL"),
         new Row("PCL", mhaStrings.mhaPcl, "X-Forefront-Antispam-Report"),
         new Row("SFV", mhaStrings.mhaSfv, "X-Forefront-Antispam-Report"),
@@ -26,6 +32,15 @@ export class ForefrontAntiSpamReport extends AntiSpamReport {
         new Row("source", mhaStrings.mhaSource, "X-Forefront-Antispam-Report"),
         new Row("unparsed", mhaStrings.mhaUnparsed, "X-Forefront-Antispam-Report")
     ];
+
+    public override parse(report: string): void {
+        super.parse(report);
+        const direction = this.rows.find(row => row.header === "DIR");
+        if (direction) {
+            const description = ForefrontAntiSpamReport.directions.get(direction.value.trim().toUpperCase());
+            if (description) direction.value += " (" + description + ")";
+        }
+    }
 
     public override add(header: Header): boolean {
         if (header.header.toUpperCase() === "X-Forefront-Antispam-Report".toUpperCase()) {
