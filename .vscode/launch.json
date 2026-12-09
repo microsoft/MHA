@@ -5,6 +5,18 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "Website (Edge)",
+      "type": "msedge",
+      "request": "launch",
+      "url": "https://localhost:44336/Pages/mha.html",
+      "webRoot": "${workspaceFolder}",
+      "sourceMapPathOverrides": {
+        "webpack://mha/./src/*": "${workspaceFolder}/src/*",
+        "webpack://mha/*": "${workspaceFolder}/*",
+        "/src/*": "${workspaceFolder}/src/*"
+      }
+    },
+    {
       "name": "Outlook Desktop (Edge Chromium)",
       "type": "msedge",
       "request": "attach",

@@ -57,6 +57,7 @@ export const mhaStrings = {
     mhaReceivedId: "Id",
     mhaReceivedFor: "For",
     mhaReceivedVia: "Via",
+    mhaReceivedAdditionalInformation: "Additional information",
     mhaReceivedDate: "Date",
     mhaReceivedPercent: "Percent",
 

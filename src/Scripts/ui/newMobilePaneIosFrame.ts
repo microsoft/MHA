@@ -309,13 +309,14 @@ function buildReceivedTab(viewModel: HeaderModel): void {
 
             const popoverContent = popoverClone.querySelector(".popover-content") as HTMLElement;
 
-            addCalloutEntry("From", row.from.value, popoverContent);
-            addCalloutEntry("To", row.by.value, popoverContent);
-            addCalloutEntry("Time", row.date.value, popoverContent);
-            addCalloutEntry("Type", row.with.value, popoverContent);
-            addCalloutEntry("ID", row.id.value, popoverContent);
-            addCalloutEntry("For", row.for.value, popoverContent);
-            addCalloutEntry("Via", row.via.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedFrom, row.from.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaTo, row.by.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedTime, row.date.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedType, row.with.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedId, row.id.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedFor, row.for.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedVia, row.via.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedAdditionalInformation, row.unparsed.value, popoverContent);
 
             receivedContent.appendChild(popoverClone);
         });

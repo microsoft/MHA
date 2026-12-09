@@ -298,6 +298,7 @@ export class Table {
                 "</div>";
             this.appendCell(row, "", hotBar, "hotBarCell", "delay_header");
             this.appendCell(row, receivedRow.with.value, "", "", "with_header");
+            this.appendCell(row, receivedRow.unparsed.value, "", "", "unparsed_header");
             this.appendCell(row, receivedRow.id.value, "", "extraCol", "id_header");
             this.appendCell(row, receivedRow.for.value, "", "extraCol", "for_header");
             this.appendCell(row, receivedRow.via.value, "", "extraCol", "via_header");
@@ -477,6 +478,7 @@ export class Table {
                     new Column("date", mhaStrings.mhaReceivedTime, ""),
                     new Column("delay", mhaStrings.mhaReceivedDelay, ""),
                     new Column("with", mhaStrings.mhaReceivedType, ""),
+                    new Column("unparsed", mhaStrings.mhaReceivedAdditionalInformation, ""),
                     new Column("id", mhaStrings.mhaReceivedId, "extraCol"),
                     new Column("for", mhaStrings.mhaReceivedFor, "extraCol"),
                     new Column("via", mhaStrings.mhaReceivedVia, "extraCol")

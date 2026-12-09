@@ -53,6 +53,19 @@ describe("Table", () => {
         expect(table["viewModel"]).toEqual(viewModel);
     });
 
+    it("shows unparsed Received information as text without inventing a host", async () => {
+        const information = "(qmail 47739 invoked by uid 1001 <img src=x onerror=alert(1)>)";
+        const model = await HeaderModel.create(`Received: ${information}; 29 Jan 2022 20:18:48 -0000`);
+        table.rebuildSections(model);
+
+        const cell = document.querySelector("#receivedHeaders td[headers='unparsed_header']");
+        expect(cell?.textContent).toBe(information);
+        expect(cell?.classList.contains("hiddenElement")).toBe(false);
+        expect(cell?.querySelector("img")).toBeNull();
+        expect(document.querySelector("#receivedHeaders td[headers='from_header']")?.textContent).toBe("");
+        expect(document.querySelector("#receivedHeaders td[headers='by_header']")?.textContent).toBe("");
+    });
+
     it("should recalculate visibility", () => {
         table.recalculateVisibility();
         table["visibilityBindings"].forEach(binding => {
@@ -60,6 +73,16 @@ describe("Table", () => {
             const hasHiddenClass = element ? element.classList.contains("hiddenElement") : false;
             expect(hasHiddenClass).toBe(!binding.visible(table));
         });
+    });
+
+    it("leaves time and delay blank when a Received timestamp is missing", async () => {
+        const model = await HeaderModel.create("Received: from sender.example(comment)by(receiver) receiver.example with ESMTP; ");
+        table.rebuildSections(model);
+
+        expect(document.querySelector("#receivedHeaders td[headers='date_header']")?.textContent).toBe("");
+        expect(document.querySelector("#receivedHeaders td[headers='delay_header']")?.textContent?.trim()).toBe("");
+        expect(document.querySelector("#receivedHeaders td[headers='with_header']")?.textContent).toBe("ESMTP");
+        expect(model.summary.totalTime).toBe("");
     });
 
     it("should toggle collapse", () => {

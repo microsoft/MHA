@@ -289,13 +289,14 @@ function buildReceivedTab(viewModel: HeaderModel) {
             listItem.appendChild(calloutClone);
 
             // Add callout entries
-            addCalloutEntry("From", row.from.value, calloutContent);
-            addCalloutEntry("To", row.by.value, calloutContent);
-            addCalloutEntry("Time", row.date.value, calloutContent);
-            addCalloutEntry("Type", row.with.value, calloutContent);
-            addCalloutEntry("ID", row.id.value, calloutContent);
-            addCalloutEntry("For", row.for.value, calloutContent);
-            addCalloutEntry("Via", row.via.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedFrom, row.from.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaTo, row.by.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedTime, row.date.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedType, row.with.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedId, row.id.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedFor, row.for.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedVia, row.via.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedAdditionalInformation, row.unparsed.value, calloutContent);
 
             // Attach generic overlay popup logic
             const overlay = listItem.querySelector(".details-overlay-popup") as HTMLElement;

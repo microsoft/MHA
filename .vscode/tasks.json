@@ -38,7 +38,7 @@
       "label": "Debug: Outlook Desktop",
       "type": "shell",
       "command": "npm",
-      "args": ["run", "start:desktop", "--", "--app", "Outlook"],
+      "args": ["run", "start:desktop"],
       "presentation": {
         "clear": true,
         "panel": "dedicated"
