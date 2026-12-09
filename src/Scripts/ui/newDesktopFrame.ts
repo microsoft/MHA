@@ -435,6 +435,7 @@ async function renderItem(headers: string): Promise<void> {
 
     // Empty data
     DomUtils.clearElement(".summary-list");
+    DomUtils.clearElement(".ui-diagnostics-report-section");
     DomUtils.setText("#original-headers code", "");
     DomUtils.hideElement(".orig-header-ui");
     DomUtils.clearElement(".received-list");
