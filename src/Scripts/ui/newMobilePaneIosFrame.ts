@@ -23,6 +23,7 @@ import { HeaderModel } from "../HeaderModel";
 import { mhaStrings } from "../mhaStrings";
 import { Poster } from "../Poster";
 import { DomUtils } from "./domUtils";
+import { createRawHeader } from "./rawHeader";
 import { ViolationUI } from "./ViolationUI";
 import { OtherRow } from "../row/OtherRow";
 import { ReceivedRow } from "../row/ReceivedRow";
@@ -347,7 +348,11 @@ function buildAntispamTab(viewModel: HeaderModel): void {
 
         const ul = clone.querySelector("ul") as HTMLElement;
         viewModel.forefrontAntiSpamReport.rows.forEach((row: Row) => {
-            addSpamReportRow(row, ul, viewModel);
+            if (row.header === "source") {
+                if (row.value) clone.appendChild(createRawHeader(row.headerName, row.value));
+            } else {
+                addSpamReportRow(row, ul, viewModel);
+            }
         });
 
         antispamContent.appendChild(clone);
@@ -363,7 +368,11 @@ function buildAntispamTab(viewModel: HeaderModel): void {
 
         const ul = clone.querySelector("ul") as HTMLElement;
         viewModel.antiSpamReport.rows.forEach((row: Row) => {
-            addSpamReportRow(row, ul, viewModel);
+            if (row.header === "source") {
+                if (row.value) clone.appendChild(createRawHeader(row.headerName, row.value));
+            } else {
+                addSpamReportRow(row, ul, viewModel);
+            }
         });
 
         antispamContent.appendChild(clone);

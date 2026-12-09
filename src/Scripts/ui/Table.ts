@@ -1,6 +1,7 @@
 import { HeaderModel } from "../HeaderModel";
 import { mhaStrings } from "../mhaStrings";
 import { DomUtils } from "./domUtils";
+import { createRawHeader } from "./rawHeader";
 import { ViolationUI } from "./ViolationUI";
 import { OtherRow } from "../row/OtherRow";
 import { ReceivedRow } from "../row/ReceivedRow";
@@ -128,22 +129,30 @@ export class Table {
                 if (row !== null) {
                     row.id = id;
                     summaryListElement.appendChild(row); // Must happen before we append cells to appease IE7
-                    const headerCell = row.insertCell(-1);
-                    if (summaryRow.url) {
-                        headerCell.innerHTML = summaryRow.url;
-                    } else {
-                        headerCell.textContent = summaryRow.label;
+                    if (summaryRow.header !== "source") {
+                        const headerCell = row.insertCell(-1);
+                        if (summaryRow.url) {
+                            headerCell.innerHTML = summaryRow.url;
+                        } else {
+                            headerCell.textContent = summaryRow.label;
+                        }
+                        headerCell.classList.add("summaryHeader");
+                        headerCell.setAttribute("id", summaryRow.header + "_id" + tag);
                     }
-                    headerCell.classList.add("summaryHeader");
-                    headerCell.setAttribute("id", summaryRow.header + "_id" + tag);
 
                     const valCell = row.insertCell(-1);
                     valCell.setAttribute("id", id + "Val");
-                    valCell.setAttribute("aria-labelledby", summaryRow.header + "_id" + tag);
+                    if (summaryRow.header === "source") {
+                        valCell.colSpan = 2;
+                    } else {
+                        valCell.setAttribute("aria-labelledby", summaryRow.header + "_id" + tag);
+                    }
 
                     this.makeVisible("#" + id, false);
                 }
             });
+            const sourceRow = summaryListElement.querySelector("#source" + tag);
+            if (sourceRow) summaryListElement.appendChild(sourceRow);
         }
     }
 
@@ -171,20 +180,24 @@ export class Table {
         const headerVal = document.getElementById(row.header + type + "Val");
         if (headerVal) {
             if (row.value) {
-                const rowViolations = this.viewModel ? getViolationsForRow(row, this.viewModel.violationGroups) : [];
-
-                // Use highlightHtml for valueUrl (already contains HTML), escapeAndHighlight for value (plain text)
-                if (row.valueUrl) {
-                    headerVal.innerHTML = this.viewModel ? highlightHtml(row.valueUrl, this.viewModel.violationGroups) : row.valueUrl;
+                if (row.header === "source") {
+                    headerVal.replaceChildren(createRawHeader(row.headerName, row.value));
                 } else {
-                    headerVal.innerHTML = this.viewModel ? escapeAndHighlight(row.value, this.viewModel.violationGroups) : row.value;
-                }
+                    const rowViolations = this.viewModel ? getViolationsForRow(row, this.viewModel.violationGroups) : [];
 
-                if (rowViolations.length > 0) {
-                    rowViolations.forEach((violation: RuleViolation) => {
-                        headerVal.appendChild(document.createTextNode(" "));
-                        headerVal.appendChild(ViolationUI.createInlineViolation(violation));
-                    });
+                    // Use highlightHtml for valueUrl (already contains HTML), escapeAndHighlight for value (plain text)
+                    if (row.valueUrl) {
+                        headerVal.innerHTML = this.viewModel ? highlightHtml(row.valueUrl, this.viewModel.violationGroups) : row.valueUrl;
+                    } else {
+                        headerVal.innerHTML = this.viewModel ? escapeAndHighlight(row.value, this.viewModel.violationGroups) : row.value;
+                    }
+
+                    if (rowViolations.length > 0) {
+                        rowViolations.forEach((violation: RuleViolation) => {
+                            headerVal.appendChild(document.createTextNode(" "));
+                            headerVal.appendChild(ViolationUI.createInlineViolation(violation));
+                        });
+                    }
                 }
 
                 this.makeVisible("#" + row.header + type, true);

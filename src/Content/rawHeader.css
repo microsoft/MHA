@@ -1,0 +1,16 @@
+.raw-header {
+    margin: 8px 0;
+    min-width: 0;
+}
+
+.raw-header > summary {
+    cursor: pointer;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.raw-header pre {
+    margin: 8px 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
