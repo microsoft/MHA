@@ -11,6 +11,7 @@ export class ReceivedRow {
         this.id = new ReceivedField(mhaStrings.mhaReceivedId);
         this.for = new ReceivedField(mhaStrings.mhaReceivedFor);
         this.via = new ReceivedField(mhaStrings.mhaReceivedVia);
+        this.unparsed = new ReceivedField(mhaStrings.mhaReceivedAdditionalInformation);
         this.date = new ReceivedField(mhaStrings.mhaReceivedDate);
         this.delay = new ReceivedField(mhaStrings.mhaReceivedDelay);
         this.percent = new ReceivedField(mhaStrings.mhaReceivedPercent, 0);
@@ -26,6 +27,7 @@ export class ReceivedRow {
     id: ReceivedField;
     for: ReceivedField;
     via: ReceivedField;
+    unparsed: ReceivedField;
     date: ReceivedField;
     delay: ReceivedField;
     percent: ReceivedField;

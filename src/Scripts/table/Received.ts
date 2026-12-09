@@ -3,7 +3,6 @@ import { DateWithNum } from "../DateWithNum";
 import { MHADates } from "../MHADates";
 import { mhaStrings } from "../mhaStrings";
 import { Header } from "../row/Header";
-import { Match } from "../row/Match";
 import { ReceivedRow } from "../row/ReceivedRow";
 
 export class Received extends DataTable {
@@ -12,6 +11,37 @@ export class Received extends DataTable {
     protected sortOrderInternal = 1;
     public readonly tableName: string = "receivedHeaders";
     public readonly displayName: string = mhaStrings.mhaReceivedHeaders;
+
+    private static protectedEnd(header: string, start: number): number {
+        const isComment = header[start] === "(";
+        const close = isComment ? ")" : "\"";
+        let depth = 1;
+        for (let i = start + 1; i < header.length; i++) {
+            if (header[i] === "\\") {
+                i++;
+            } else if (header[i] === close) {
+                depth--;
+                if (depth === 0) return i + 1;
+            } else if (isComment && header[i] === "(") {
+                depth++;
+            }
+        }
+        return header.length;
+    }
+
+    private static maskCommentsAndQuotes(header: string): string {
+        const masked = header.split("");
+        for (let i = 0; i < header.length; i++) {
+            if (header[i] === "(" || header[i] === "\"") {
+                const end = Received.protectedEnd(header, i);
+                // Comments separate tokens; quoted strings remain opaque tokens.
+                // Keep offsets aligned so values can be read from the original text.
+                masked.fill(header[i] === "(" ? " " : "_", i, end);
+                i = end - 1;
+            }
+        }
+        return masked.join("");
+    }
 
     // Builds array of values for each header in receivedHeaderNames.
     // This algorithm should work regardless of the order of the headers, given:
@@ -23,87 +53,53 @@ export class Received extends DataTable {
         if (receivedHeader) {
             // Strip linefeeds first
             receivedHeader = receivedHeader.replace(/\r|\n|\r\n/g, " ");
+            const syntax = Received.maskCommentsAndQuotes(receivedHeader);
 
             // Read out the date first, then clear it from the string
-            let iDate = receivedHeader.lastIndexOf(";");
+            let iDate = syntax.lastIndexOf(";");
+            let dateOffset = 1;
 
             // No semicolon means no date - or maybe there's one there?
             // Sendgrid is bad about this
             if (iDate === -1) {
                 // First try to find a day of the week
-                receivedHeader = receivedHeader.replace(/\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/g, "; $1");
-                iDate = receivedHeader.lastIndexOf(";");
+                iDate = [...syntax.matchAll(/Mon|Tue|Wed|Thu|Fri|Sat|Sun/g)].pop()?.index ?? -1;
+                dateOffset = 0;
             }
 
             if (iDate === -1) {
                 // Next we look for year-month-day, 4-1/2-1/2
-                receivedHeader = receivedHeader.replace(/\s*(\d{4}-\d{1,2}-\d{1,2})/g, "; $1");
-                iDate = receivedHeader.lastIndexOf(";");
+                iDate = [...syntax.matchAll(/\d{4}-\d{1,2}-\d{1,2}/g)].pop()?.index ?? -1;
             }
 
-            if (iDate !== -1 && receivedHeader.length !== iDate + 1) {
+            if (iDate !== -1) {
                 // Some bad dates don't wrap UTC in paren.
-                const dateField = receivedHeader.substring(iDate + 1).replace(/UTC|\(UTC\)/gi, "(UTC)");
+                const dateField = receivedHeader.substring(iDate + dateOffset).replace(/UTC|\(UTC\)/gi, "(UTC)").trim();
                 receivedHeader = receivedHeader.substring(0, iDate);
-                const parsedDate: DateWithNum = MHADates.parseDate(dateField);
 
-                if (parsedDate) {
+                if (dateField) {
+                    const parsedDate: DateWithNum = MHADates.parseDate(dateField);
                     receivedFields["date"].value = parsedDate.date;
                     receivedFields["dateNum"].value = parsedDate.dateNum;
                 }
             }
 
-            // Scan for malformed postFix headers
-            // Received: by example.com (Postfix, from userid 1001)
-            //   id 1234ABCD; Thu, 21 Aug 2014 12:12:48 +0200 (CEST)
-            const postFix = receivedHeader.match(/(.*)by (.*? \(Postfix, from userid .*?\))(.*)/mi);
-            if (postFix) {
-                receivedFields.setField("by", postFix[2] ?? "");
-                receivedHeader = `${postFix[1] ?? ""}${postFix[3] ?? ""}`;
+            const headerMatches = [...syntax.substring(0, receivedHeader.length).matchAll(/\S+/g)]
+                .filter((token) => ["from", "by", "with", "id", "for", "via"].includes(token[0].toLowerCase()));
+
+            const unparsedEnd = headerMatches[0]?.index ?? (iDate === -1 ? receivedHeader.length : iDate);
+            receivedFields.unparsed.value = receivedHeader
+                .substring(0, unparsedEnd)
+                .replace(/^\s*Received:\s*/i, "")
+                .replace(/\s+/g, " ")
+                .trim();
+
+            for (const [iMatch, headerMatch] of headerMatches.entries()) {
+                const start = headerMatch.index + headerMatch[0].length;
+                const end = headerMatches[iMatch + 1]?.index ?? receivedHeader.length;
+                const value = receivedHeader.substring(start, end).replace(/\s+/g, " ").trim();
+                receivedFields.setField(headerMatch[0], value);
             }
-
-            // Scan for malformed qmail headers
-            // Received: (qmail 10876 invoked from network); 24 Aug 2014 16:13:38 -0000
-            const qmail = receivedHeader.match(/(.*)\((qmail .*? invoked from .*?)\)(.*)/mi);
-            if (qmail) {
-                receivedFields.setField("by", qmail[2] ?? "");
-                receivedHeader = `${qmail[1] ?? ""}${qmail[3] ?? ""}`;
-            }
-
-            // Split up the string now so we can look for our headers
-            const tokens = receivedHeader.split(/\s+/);
-
-            // Build array of header locations
-            const headerMatches: Match[] = [];
-
-            let fieldName: string;
-            for (fieldName in receivedFields) {
-                tokens.some(function (token, iToken) {
-                    if (fieldName.toLowerCase() === token.toLowerCase()) {
-                        headerMatches.push(<Match>{ fieldName: fieldName, iToken: iToken });
-                        // We don't return true so we can match any duplicate headers
-                        // In doing this, we risk failing to parse a string where a header
-                        // keyword appears as the value for another header
-                        // Both situations are invalid input
-                        // We're just picking which one we'd prefer to handle
-                    }
-                });
-            }
-
-            // Next bit assumes headerMatches[fieldName,iToken] is increasing on iToken.
-            // Sort it so it is.
-            headerMatches.sort(function (a, b) { return a.iToken - b.iToken; });
-
-            headerMatches.forEach(function (headerMatch, iMatch) {
-                let iNextTokenHeader;
-                if (iMatch + 1 < headerMatches.length) {
-                    iNextTokenHeader = headerMatches[iMatch + 1]?.iToken;
-                } else {
-                    iNextTokenHeader = tokens.length;
-                }
-
-                receivedFields.setField(headerMatch.fieldName, tokens.slice(headerMatch.iToken + 1, iNextTokenHeader).join(" ").trim());
-            });
         }
 
         return receivedFields;

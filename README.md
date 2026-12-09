@@ -109,19 +109,29 @@ Supported browsers must provide ES2022.
 
 ### Live site testing
 
-- Start the dev server: `npm run dev-server`
-- Run website locally: <https://localhost:44336/Pages/mha.html>
-- Changes made to source should live compile and reload page. Ctrl+R/refresh as needed.
+1. Run `npm run dev-server` and leave it running.
+1. In VS Code's Run and Debug dropdown, select **Website (Edge)** and press F5
+   (or Ctrl+F5 without debugging). This opens the standalone analyzer at
+   <https://localhost:44336/Pages/mha.html>; no Outlook or sideloading is needed.
+1. Paste test headers and analyze them. Set a TypeScript breakpoint in
+   `src/Scripts/table/Received.ts` to step through Received-header parsing.
+1. Source edits compile and reload automatically. Reanalyze the same input after
+   changes; refresh if necessary. Stop Debugging closes the debugging session,
+   not the separately running dev server.
+
 
 ### Add-in testing (Command line)
 
 - Close Outlook
-- Start the dev server: `npm start`
+- Start the add-in: `npm run start:desktop`
 - Outlook should start with add-in added as "View Headers Debug Local"
 - Changes made to source should live compile and reload in Outlook. Ctrl+R/refresh as needed.
 
 ### Add-in testing (VSCode)
 
+- With the dev server running, select **Outlook Desktop (Edge Chromium)** and
+  press F5. The task runs `npm run start:desktop`, which selects Outlook once
+  via `--app Outlook`. This is separate from **Website (Edge)** testing.
 - Follow the steps for [using the Visual Studio Code debugger](https://learn.microsoft.com/en-us/office/dev/add-ins/testing/debug-desktop-using-edge-chromium#use-the-visual-studio-code-debugger).
 
 ### Add-in testing (Outlook Web App)
