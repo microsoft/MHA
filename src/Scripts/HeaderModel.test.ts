@@ -52,6 +52,28 @@ describe("Header extraction properties", () => {
 });
 
 describe("GetHeaderList Tests", () => {
+    test("retains every folded DKIM signature in order through the model", async () => {
+        const headers = [
+            "DKIM-Signature: v=1; a=rsa-sha256; d=sender.example;",
+            "\ts=primary; b=firstSignature",
+            "Authentication-Results: receiver.example; dkim=pass header.d=sender.example",
+            "dkim-signature: v=1; a=rsa-sha256; d=relay.example;",
+            "\ts=secondary; b=secondSignature",
+            "DKIM-Signature: v=1; a=rsa-sha256; d=sender.example;",
+            "\ts=primary; b=firstSignature"
+        ].join("\r\n");
+        const model = await HeaderModel.create(headers);
+        const signatures = model.otherHeaders.rows.filter(row => row.header.toLowerCase() === "dkim-signature");
+
+        expect(signatures.map(row => row.value)).toEqual([
+            "v=1; a=rsa-sha256; d=sender.example; s=primary; b=firstSignature",
+            "v=1; a=rsa-sha256; d=relay.example; s=secondary; b=secondSignature",
+            "v=1; a=rsa-sha256; d=sender.example; s=primary; b=firstSignature"
+        ]);
+        expect(new Set(signatures.map(row => row.id)).size).toBe(signatures.length);
+        expect(model.originalHeaders).toBe(headers.replace(/\r\n/g, "\n"));
+    });
+
     test("preserves punctuation-bearing header names and their duplicates", () => {
         expect(HeaderModel.getHeaderList(
             "Subject: original\r\n" +

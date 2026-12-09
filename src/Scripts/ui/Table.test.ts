@@ -92,6 +92,26 @@ describe("Table", () => {
         expect(document.querySelector("#receivedHeaders td[headers='by_header']")?.textContent).toBe("");
     });
 
+    it("renders all DKIM signatures, including identical duplicates, after rebuilding", async () => {
+        const headers = [
+            "DKIM-Signature: v=1; d=sender.example; b=firstSignature",
+            "DKIM-Signature: v=1; d=relay.example; b=secondSignature",
+            "DKIM-Signature: v=1; d=sender.example; b=firstSignature"
+        ].join("\r\n");
+        const model = await HeaderModel.create(headers);
+
+        table.rebuildSections(model);
+        table.rebuildSections(model);
+
+        const rendered = Array.from(document.querySelectorAll("#otherHeaders tr:not(.tableHeader)"));
+        expect(rendered.map(row => row.querySelector("[headers='value_header']")?.textContent)).toEqual([
+            "v=1; d=sender.example; b=firstSignature",
+            "v=1; d=relay.example; b=secondSignature",
+            "v=1; d=sender.example; b=firstSignature"
+        ]);
+        expect(rendered.every(row => row.querySelector("[headers='header_header']")?.textContent === "DKIM-Signature")).toBe(true);
+    });
+
     it("should recalculate visibility", () => {
         table.recalculateVisibility();
         table["visibilityBindings"].forEach(binding => {
