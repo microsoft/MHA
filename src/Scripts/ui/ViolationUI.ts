@@ -47,7 +47,7 @@ export class ViolationUI {
         }
 
         const sectionInfo = card.querySelector(".violation-rule") as HTMLElement;
-        const ruleInfo = `${violation.rule.checkSection || ""} / ${violation.rule.errorPattern || ""}`.trim();
+        const ruleInfo = [violation.rule.checkSection, violation.rule.errorPattern].filter(Boolean).join(" / ").trim();
         sectionInfo.textContent = ruleInfo;
 
         const parent = card.querySelector(".violation-parent-message") as HTMLElement;

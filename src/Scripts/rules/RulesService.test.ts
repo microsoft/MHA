@@ -80,6 +80,53 @@ describe("RulesService", () => {
         });
     });
 
+    describe("From and Reply-To advisory", () => {
+        test.each([
+            ["sender@example.com", "replies@example.com"],
+            ["\"Sender, Example\" <sender@example.com>", "Sender <reply@example.com>"],
+            ["sender@example.com", "sender@example.com, extra@example.com"]
+        ])("flags both rows once for different mailbox sets: %s / %s", async (from, replyTo) => {
+            const model = await HeaderModel.create(`From: ${from}\r\nReply-To: ${replyTo}\r\n`);
+            const result = await rulesService.analyzeHeaders(model);
+
+            expect(result.success).toBe(true);
+            expect(result.violations).toHaveLength(1);
+            expect(result.violationGroups).toHaveLength(1);
+            expect(result.violations[0]?.affectedSections.map(section => section.header)).toEqual(["From", "Reply-To"]);
+            expect(result.violationGroups[0]?.severity).toBe("warning");
+            expect(result.violationGroups[0]?.displayName).toContain("not proof of phishing");
+        });
+
+        test.each([
+            ["Alice <Sender@Example.COM>", "\"Different, Name\" <sender@example.com>"],
+            ["Sender <sender@example.com>", "\r\n sender@example.com"],
+            ["one@example.com, two@example.com", "Two <TWO@example.com>, one@example.com, one@example.com"],
+            ["sender@example.com", ""],
+            ["", "reply@example.com"],
+            ["sender@example.com", "not a mailbox"],
+            ["sender@example.com", "reply@example.com, invalid"],
+            ["sender@example.com", "Team: reply@example.com;"],
+            ["sender@example.com", "\"quoted local\"@example.com"],
+            ["sender@example.com", "reply@example.com (comment)"],
+            ["sender@example.com", "reply..invalid@example.com"],
+            ["sender@example.com", "reply@example.com, "],
+            ["sender@example.com", Array.from({ length: 51 }, () => "reply@example.com").join(", ")],
+            ["sender@example.com", `${"a".repeat(8192)}@example.com`]
+        ])("does not infer a mismatch from equivalent, missing or unsupported values: %s / %s", async (from, replyTo) => {
+            const model = await HeaderModel.create(`From: ${from}\r\nReply-To: ${replyTo}\r\n`);
+
+            expect(model.violationGroups).toHaveLength(0);
+        });
+
+        test("does not retain an advisory across messages", async () => {
+            const mismatch = await HeaderModel.create("From: sender@example.com\r\nReply-To: reply@example.com");
+            expect(mismatch.violationGroups).toHaveLength(1);
+
+            const match = await HeaderModel.create("From: sender@example.com\r\nReply-To: sender@example.com");
+            expect(match.violationGroups).toHaveLength(0);
+        });
+    });
+
     describe("simple rule processing", () => {
         test("should process simple rules and find violations", async () => {
             const getMockedGetRules = getRules as jest.MockedFunction<typeof getRules>;
