@@ -99,6 +99,7 @@ const pages = [
     { name: "newDesktopFrame", script: "newDesktopFrame" },
     { name: "classicDesktopFrame", script: "classicDesktopFrame" },
     { name: "newMobilePaneIosFrame", script: "newMobilePaneIosFrame" },
+    { name: "privacy", script: "privacy" },
     // Redirection/static pages
     { name: "Default" }, // uitoggle.html?default=classic
     { name: "DefaultPhone" }, // uitoggle.html?default=classic
