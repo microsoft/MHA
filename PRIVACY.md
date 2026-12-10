@@ -20,10 +20,12 @@ Please refer any questions to the MHA [project](https://github.com/microsoft/MHA
 
 ## A Note from the Developer on Permissions
 
-In order to get the transport message headers I have to use the EWS makeEwsRequestAsync method, which requires the ReadWriteMailbox permission level. See the article
-[Understanding Outlook add-in permissions](https://dev.office.com/docs/add-ins/outlook/understanding-outlook-add-in-permissions)
-for more on this. If I could request fewer permissions I would, since I only ever read the one property, but I have no choice in the matter.
+The add-in reads one thing from your mailbox: the transport headers of the message you have open. Where Outlook supports it, it
+retrieves them with the `getAllInternetHeadersAsync` method, which needs only the ReadItem permission level.
 
-When REST is more widely available, and a few REST specific bugs are fixed, I'll be able to switch to REST and request a lower permission level.
+The add-in still requests ReadWriteMailbox because older Outlook versions and some account types can only provide headers through
+the EWS `makeEwsRequestAsync` method, which requires it. The add-in never modifies your mailbox. See
+[Understanding Outlook add-in permissions](https://learn.microsoft.com/office/dev/add-ins/outlook/understanding-outlook-add-in-permissions)
+for more on this.
 
 Steve
