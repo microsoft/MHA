@@ -43,11 +43,15 @@ export class GetHeaders {
         // if (apiType === "Rest") { return false; }
         if (typeof (Office) === "undefined") { diagnostics.set(`no${apiType}reason`, "Office undefined"); return false; }
         if (!Office) { diagnostics.set(`no${apiType}reason`, "Office false"); return false; }
-        if (!Office.context) { diagnostics.set("noUseRestReason", "context false"); return false; }
-        if (!Office.context.requirements) { diagnostics.set("noUseRestReason", "requirements false"); return false; }
+        if (!Office.context) { diagnostics.set(`no${apiType}reason`, "context false"); return false; }
+        if (!Office.context.requirements) { diagnostics.set(`no${apiType}reason`, "requirements false"); return false; }
         if (!Office.context.requirements.isSetSupported("Mailbox", minset)) { diagnostics.set(`no${apiType}reason`, "requirements too low"); return false; }
-        if (!GetHeaders.sufficientPermission(true)) { diagnostics.set(`no${apiType}reason`, "sufficientPermission false"); return false; }
+        if (!GetHeaders.sufficientPermission(apiType !== "API")) { diagnostics.set(`no${apiType}reason`, "sufficientPermission false"); return false; }
         if (!Office.context.mailbox) { diagnostics.set(`no${apiType}reason`, "mailbox false"); return false; }
+        if (apiType === "API") {
+            if (typeof Office.context.mailbox.item?.getAllInternetHeadersAsync !== "function") { diagnostics.set(`no${apiType}reason`, "getAllInternetHeadersAsync false"); return false; }
+            return true;
+        }
         if (!Office.context.mailbox.getCallbackTokenAsync) { diagnostics.set(`no${apiType}reason`, "getCallbackTokenAsync false"); return false; }
         return true;
     }

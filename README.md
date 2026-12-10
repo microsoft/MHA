@@ -12,11 +12,11 @@ Scorecard](https://api.securityscorecards.dev/projects/github.com/microsoft/MHA/
 Message Header Analyzer mail app.
 
 This is the source for the Message Header Analyzer. Install the app from the store here:
-<https://appsource.microsoft.com/en-us/product/office/WA104005406>
+<https://marketplace.microsoft.com/en-us/product/WA104005406>
 
 ## Obtain, Provide Feedback, and Contribute
 
-- Obtain: Install Message Header Analyzer from AppSource: <https://appsource.microsoft.com/en-us/product/office/WA104005406>
+- Obtain: Install Message Header Analyzer from the Microsoft Marketplace: <https://marketplace.microsoft.com/en-us/product/WA104005406>
 - Provide feedback (bugs/enhancements): Open a GitHub issue: <https://github.com/microsoft/MHA/issues>
 - Contribute code/docs: Submit a pull request to this repository and follow the contribution process in `CONTRIBUTING.md`: <https://github.com/microsoft/MHA/blob/main/CONTRIBUTING.md>
 
@@ -26,14 +26,14 @@ This section documents the external interface of the software, including where i
 
 ### End-user interface
 
-- AppSource install endpoint: <https://appsource.microsoft.com/en-us/product/office/WA104005406>
+- Microsoft Marketplace install endpoint: <https://marketplace.microsoft.com/en-us/product/WA104005406>
 - Standalone web interface URL: <https://mha.azurewebsites.net/pages/mha.html>
 - Outlook add-in interface: opened from an Outlook message in supported Outlook clients.
 
 ### Functional input/output
 
 - Primary input: the currently selected email message in Outlook.
-- Data input read by the app: transport message headers retrieved through the Outlook/EWS mailbox APIs.
+- Data input read by the app: transport message headers retrieved through Outlook mailbox APIs.
 - Primary output: parsed and human-readable header analysis shown in the MHA UI.
 
 ### Local development/test interface
@@ -44,7 +44,7 @@ This section documents the external interface of the software, including where i
 
 ### Interface behavior notes
 
-- Required Outlook permission level for header retrieval: ReadWriteMailbox.
+- Manifest permission: ReadWriteMailbox, retained for the EWS fallback; the direct header API requires only ReadItem.
 - The app consumes Outlook mailbox APIs and does not expose a separate public REST API.
 - The standalone About dialog and Outlook add-in diagnostics identify the build and source commit.
 - Build metadata is available as JSON at `/Pages/build-info.json`.
@@ -77,9 +77,19 @@ Because MHA requires the ReadWriteMailbox permission it can only be installed by
 
 ## A Note on Permissions
 
-In order to get the transport message headers I have to use the EWS [makeEwsRequestAsync](https://learn.microsoft.com/en-us/javascript/api/outlook/office.mailbox?view=outlook-js-preview&preserve-view=true#outlook-office-mailbox-makeewsrequestasync-member(1)) method, which requires the ReadWriteMailbox permission level. See the article [Understanding Outlook add-in permissions](https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/understanding-outlook-add-in-permissions) for more on this. If I could request fewer permissions I would, since I only ever read the one property, but I have no choice in the matter.
+On compatible desktop/web clients, MHA first uses
+[`getAllInternetHeadersAsync`](https://learn.microsoft.com/en-us/javascript/api/outlook/office.messageread#outlook-office-messageread-getallinternetheadersasync-member(1))
+(Mailbox 1.8, ReadItem). This path needs neither a callback token nor private
+Office permission metadata. Explicitly reported insufficient permission still
+prevents retrieval.
 
-When REST is more widely available, and a few REST specific bugs are fixed, I'll be able to switch to REST and request a lower permission level.
+The manifests retain ReadWriteMailbox for the existing EWS fallback; no permission
+or client-support reduction is included here. The legacy Outlook REST fallback
+is not Microsoft Graph. Legacy Exchange Online callback tokens are
+[retired](https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/faq-nested-app-auth-outlook-legacy-tokens);
+on-premises Exchange is a separate compatibility case. Modern authentication and
+Graph retrieval are not implemented. See
+[Outlook add-in permissions](https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/understanding-outlook-add-in-permissions).
 
 ## Standalone
 
@@ -94,6 +104,14 @@ Here is a standalone Message Header Analyzer running the same backend code as th
 ## Mobile
 
 For both IOS and Android click open an email, then press the three dots under the date. There you should see the MHA icon. See [outlook-mobile-addins](https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/outlook-mobile-addins) page for more details.
+
+Command availability does not guarantee header retrieval. Outlook mobile's
+[supported API list](https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/outlook-mobile-apis)
+does not include read-mode `getAllInternetHeadersAsync`, and EWS is unsupported
+there. The retired Exchange Online callback-token route cannot be relied on.
+If retrieval fails, use supported Outlook desktop/web header retrieval or copy
+headers manually into the standalone analyzer. No mobile authentication fix is
+claimed by the direct-API capability correction.
 
 ## Development & Custom Deployment
 

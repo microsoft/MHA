@@ -11,11 +11,11 @@ import { ParentFrame } from "../../ParentFrame";
  * from the current message via getAllInternetHeadersAsync.
  *
  * Requirement Sets and Permissions
- * getAllInternetHeadersAsync requires 1.9 and ReadItem
+ * getAllInternetHeadersAsync requires 1.8 and ReadItem
  */
 
 export class GetHeadersAPI {
-    private static minAPISet = "1.9";
+    private static minAPISet = "1.8";
 
     public static canUseAPI(): boolean { return GetHeaders.canUseAPI("API", GetHeadersAPI.minAPISet); }
 
