@@ -47,8 +47,7 @@ export class TabNavigation {
         settingsButton: "settingsButton",
         summaryBtn: "summary-btn",
         otherBtn: "other-btn",
-        telemetryInput: "telemetryInput",
-        privacyLink: "privacy-link"
+        telemetryInput: "telemetryInput"
     } as const;
 
     /**
@@ -275,7 +274,6 @@ export class TabNavigation {
                         .find(radio => radio.checked);
 
                     const telemetryCheckbox = document.getElementById(TabNavigation.elementIds.telemetryInput);
-                    const privacyLink = document.getElementById(TabNavigation.elementIds.privacyLink) as HTMLElement;
                     const settingsDiagButton = document.getElementById(TabNavigation.elementIds.settingsDiagButton);
                     const settingsOkButton = document.getElementById(TabNavigation.elementIds.settingsOkButton);
                     // Cheat and handle both dialogs as one - missing elements doesn't break our logic
@@ -285,7 +283,6 @@ export class TabNavigation {
                     const dialogTabOrder = [
                         checkedRadio,
                         telemetryCheckbox,
-                        privacyLink,
                         settingsDiagButton,
                         settingsOkButton,
                         diagPre,

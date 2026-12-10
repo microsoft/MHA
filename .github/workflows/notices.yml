@@ -1,0 +1,79 @@
+name: Third-party notices
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 13 * * 1'
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  notices:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.13.0'
+          cache: 'npm'
+
+      - name: Set up npm
+        run: npm install --global npm@12.0.2
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate notices
+        id: generate
+        continue-on-error: true
+        run: npm run notices
+
+      - name: Detect stale notices
+        id: detect
+        run: |
+          $stale = '${{ steps.generate.outcome }}' -ne 'success'
+          if (-not $stale) {
+            git diff --exit-code THIRD-PARTY-NOTICES.md
+            $stale = $LASTEXITCODE -ne 0
+          }
+          "stale=$($stale.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Open or update issue
+        if: steps.detect.outputs.stale == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Third-party notices are out of date
+        run: |
+          $body = "THIRD-PARTY-NOTICES.md does not match the locked runtime dependencies, or ``npm run notices`` failed (for example, a new package has no license text and needs an entry in ``src/data/licenses/overrides.json``).`n`nRun ``npm ci && npm run notices``, review the diff, and commit the result.`n`nLatest run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          $number = gh issue list --state open --search "$env:TITLE in:title" --json number --jq '.[0].number'
+          if ($number) {
+            gh issue edit $number --body $body
+          } else {
+            gh issue create --title $env:TITLE --body $body
+          }
+
+      - name: Close issue when current
+        if: steps.detect.outputs.stale == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Third-party notices are out of date
+        run: |
+          $number = gh issue list --state open --search "$env:TITLE in:title" --json number --jq '.[0].number'
+          if ($number) {
+            gh issue close $number --comment "Notices are current again."
+          }

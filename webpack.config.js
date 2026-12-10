@@ -28,6 +28,7 @@
  */
 
 import { execFileSync } from "child_process";
+import { readFileSync } from "node:fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -98,7 +99,6 @@ const pages = [
     { name: "newDesktopFrame", script: "newDesktopFrame" },
     { name: "classicDesktopFrame", script: "classicDesktopFrame" },
     { name: "newMobilePaneIosFrame", script: "newMobilePaneIosFrame" },
-    { name: "privacy", script: "privacy" },
     // Redirection/static pages
     { name: "Default" }, // uitoggle.html?default=classic
     { name: "DefaultPhone" }, // uitoggle.html?default=classic
@@ -152,6 +152,11 @@ function generateHtmlWebpackPlugins() {
         template: `./src/Pages/${page.name}.html`,
         filename: `${page.name}.html`,
         chunks: [page.script],
+        templateParameters: (compilation) => {
+            const aboutPath = path.join(__dirname, "src", "Pages", "about.html");
+            compilation.fileDependencies.add(aboutPath);
+            return { aboutDialog: readFileSync(aboutPath, "utf8") };
+        },
     }));
 }
 

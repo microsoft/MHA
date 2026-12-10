@@ -40,3 +40,10 @@ jobs:
 
       - name: Test
         run: npm test
+
+      - name: Check third-party notices
+        continue-on-error: true
+        run: |
+          npm run notices
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git diff --exit-code THIRD-PARTY-NOTICES.md

@@ -12,7 +12,7 @@ jest.mock("../../Content/classicDesktopFrame.css", () => ({}));
 jest.mock("../fluentTheme", () => ({}));
 jest.mock("../Diag", () => ({ diagnostics: { set: jest.fn(), trackEvent: jest.fn() } }));
 jest.mock("../Errors");
-jest.mock("./StandaloneAbout", () => ({ initializeStandaloneAbout: jest.fn() }));
+jest.mock("./About", () => ({ initializeAbout: jest.fn() }));
 jest.mock("./Table");
 
 describe("standalone clipboard", () => {

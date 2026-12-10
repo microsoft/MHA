@@ -89,11 +89,6 @@ fluent-dialog[aria-label="Settings"] .dialog-content {
     margin-top: 2px;
 }
 
-/* Privacy policy link alignment */
-.privacy-link {
-    text-align: right;
-}
-
 /* UI settings fieldset styling */
 fieldset {
     border: 1px solid var(--border-gray);
@@ -206,7 +201,7 @@ fluent-checkbox::part(control):hover {
     }
 }
 
-/* Privacy policy link styling */
+/* Dialog link styling */
 fluent-dialog a {
     color: var(--primary-blue);
     text-decoration: none;
