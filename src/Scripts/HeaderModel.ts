@@ -1,10 +1,12 @@
-import { Decoder } from "./2047";
+import { DecodeFinding, Decoder } from "./2047";
 import { MimeDecoder } from "./2231";
+import { HeaderDecoder } from "./HeaderDecoder";
 import { Poster } from "./Poster";
 import { AntiSpamReport } from "./row/Antispam";
 import { ForefrontAntiSpamReport } from "./row/ForefrontAntispam";
 import { Header } from "./row/Header";
 import { rulesService } from "./rules";
+import { FieldFinding, buildDecodeFindingGroups } from "./rules/DecodeFindingGroups";
 import { ViolationGroup } from "./rules/types/AnalysisTypes";
 import { Summary } from "./Summary";
 import { Other } from "./table/Other";
@@ -18,6 +20,7 @@ export class HeaderModel {
     public antiSpamReport: AntiSpamReport;
     public otherHeaders: Other;
     public violationGroups: ViolationGroup[];
+    private decodeFindings: FieldFinding[] = [];
     private hasDataInternal: boolean;
     private statusInternal: string;
     public get hasData(): boolean { return this.hasDataInternal || !!this.statusInternal; }
@@ -52,10 +55,14 @@ export class HeaderModel {
 
     private async analyzeRules(): Promise<void> {
         const validationResult = await rulesService.analyzeHeaders(this);
-        this.violationGroups = validationResult.violationGroups;
+        const rows = [...this.summary.rows, ...this.otherHeaders.rows];
+        this.violationGroups = [
+            ...validationResult.violationGroups,
+            ...buildDecodeFindingGroups(this.decodeFindings, rows)
+        ];
     }
 
-    public static getHeaderList(headers: string): Header[] {
+    public static getHeaderList(headers: string, findings: FieldFinding[] = []): Header[] {
         // First, break up out input by lines.
         // Keep empty lines for recognizing the boundary between the header section & the body.
         const lines: string[] = headers.split(/\r\n|\r|\n/);
@@ -122,18 +129,26 @@ export class HeaderModel {
             // Strip nulls
             // Strip trailing carriage returns
             const isMime = /^(content-type|content-disposition)$/i.test(header.header);
-            const decoded = isMime ? MimeDecoder.decodeParameters(header.value) : Decoder.clean2047Encoding(header.value);
+            const decoded = isMime ? MimeDecoder.decodeParameters(header.value) : HeaderModel.decodeValue(header, findings);
             header.value = decoded.replace(/\0/g, "").replace(/[\n\r]+$/, "");
         });
 
         return headerList;
     }
 
+    private static decodeValue(header: Header, findings: FieldFinding[]): string {
+        const found: DecodeFinding[] = [];
+        const decoded = HeaderDecoder.decode(header.header, header.value, found);
+        found.forEach((finding) => findings.push({ ...finding, field: header.header }));
+        return decoded;
+    }
+
     public parseHeaders(headers: string): void {
         // Initialize originalHeaders in case we have parsing problems
         // Flatten CRLF to LF to avoid extra blank lines
         this.originalHeaders = headers.replace(/(?:\r\n|\r|\n)/g, "\n");
-        const headerList: Header[] = HeaderModel.getHeaderList(headers);
+        this.decodeFindings = [];
+        const headerList: Header[] = HeaderModel.getHeaderList(headers, this.decodeFindings);
 
         if (headerList.length > 0) {
             this.hasDataInternal = true;

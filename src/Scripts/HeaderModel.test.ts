@@ -1,4 +1,4 @@
-﻿import { TextDecoder, TextEncoder } from "util";
+import { TextDecoder, TextEncoder } from "util";
 
 import fc from "fast-check";
 
@@ -52,6 +52,97 @@ describe("Header extraction properties", () => {
 });
 
 describe("GetHeaderList Tests", () => {
+    test.each([
+        ["From", "=?UTF-8?Q?local?=@example.test"],
+        ["To", "<=?UTF-8?Q?local?=@example.test>"],
+        ["Reply-To", "\"=?UTF-8?Q?quoted?=\" <a@example.test>"],
+        ["Cc", "\"escaped\\\" =?UTF-8?Q?quoted?=\" <a@example.test>"],
+        ["From", "a@[=?UTF-8?Q?domain?=]"],
+        ["Received", "from =?UTF-8?Q?host?= (=?UTF-8?Q?comment?=) by mx.example"],
+        ["Message-ID", "<=?UTF-8?Q?id?=@example.test>"],
+        ["References", "<=?UTF-8?Q?id?=@example.test>"]
+    ])("preserves encoded-word-like syntax in prohibited %s contexts", (name, value) => {
+        expect(HeaderModel.getHeaderList(`${name}: ${value}`)[0]?.value).toBe(value);
+    });
+
+    test("decodes Keywords phrases but preserves their quoted strings", () => {
+        expect(HeaderModel.getHeaderList(
+            "Keywords: =?UTF-8?Q?caf=C3=A9?=, \"=?UTF-8?Q?quoted?=\""
+        )[0]?.value).toBe("café, \"=?UTF-8?Q?quoted?=\"");
+    });
+
+    test.each(["Date", "Message-ID", "Return-Path"])("decodes comments in structured %s", (name) => {
+        expect(HeaderModel.getHeaderList(`${name}: literal (=?UTF-8?Q?caf=C3=A9?=)`)[0]?.value)
+            .toBe("literal (café)");
+    });
+
+    test.each(["From", "to", "Cc", "Bcc", "Reply-To", "Sender", "Resent-From", "Resent-To"])(
+        "decodes only the display phrase and comments in %s", (name) => {
+            const value = "=?UTF-8?Q?A=2C_B?= <local@example.test> (=?UTF-8?Q?caf=C3=A9?=)";
+            expect(HeaderModel.getHeaderList(`${name}: ${value}`)[0]?.value)
+                .toBe("A, B <local@example.test> (café)");
+        });
+
+    test("parses groups, lists, and decoded punctuation without reinterpreting display text", () => {
+        const value = "=?UTF-8?Q?Team?=: =?UTF-8?Q?A=3C=40=3E?= <a@example.test>, " +
+            "=?UTF-8?Q?local?=@example.test; =?UTF-8?Q?B?= <b@example.test>";
+        expect(HeaderModel.getHeaderList(`To: ${value}`)[0]?.value)
+            .toBe("Team: A<@> <a@example.test>, =?UTF-8?Q?local?=@example.test; B <b@example.test>");
+    });
+
+    test("handles nested comments and quoted pairs without treating quotes as strings in comments", () => {
+        const value = "a@example.test (outer (=?UTF-8?Q?inner?=) \\( =?UTF-8?Q?tail?= \\))";
+        expect(HeaderModel.getHeaderList(`From: ${value}`)[0]?.value)
+            .toBe("a@example.test (outer (inner) \\( tail \\))");
+    });
+
+    test.each(["Subject", "Comments", "X-Description"])(
+        "treats quotes as ordinary text in unstructured %s", (name) => {
+            expect(HeaderModel.getHeaderList(`${name}: " =?UTF-8?Q?caf=C3=A9?= "`)[0]?.value)
+                .toBe("\" café \"");
+        });
+
+    test.each([
+        ["prefix=?UTF-8?Q?caf=C3=A9?=suffix", "prefixcafésuffix"],
+        ["\"=?UTF-8?Q?caf=C3=A9?=\"", "\"café\""],
+        [`=?UTF-8?Q?${"a".repeat(64)}?=`, "a".repeat(64)],
+        ["=?UTF-8?Q?literal space?=", "literal space"],
+        ["=?UTF-8?Q?=C3?= =?UTF-8?Q?=A9?=", "é"],
+        ["=?UTF-8?Q?=?= =?UTF-8?Q?41?=", "A"]
+    ])("keeps safe unstructured recovery pending strictness approval: %s", (encoded, displayed) => {
+        expect(HeaderModel.getHeaderList(`Subject: ${encoded}`)[0]?.value).toBe(displayed);
+    });
+
+    test.each([
+        ["(=?ISO-8859-1?Q?a?=)", "(a)"],
+        ["(=?ISO-8859-1?Q?a?= b)", "(a b)"],
+        ["(=?ISO-8859-1?Q?a?= =?ISO-8859-1?Q?b?=)", "(ab)"],
+        ["(=?ISO-8859-1?Q?a?=  =?ISO-8859-1?Q?b?=)", "(ab)"],
+        ["(=?ISO-8859-1?Q?a?=\r\n    =?ISO-8859-1?Q?b?=)", "(ab)"],
+        ["(=?ISO-8859-1?Q?a_b?=)", "(a b)"],
+        ["(=?ISO-8859-1?Q?a?= =?ISO-8859-2?Q?_b?=)", "(a b)"]
+    ])("RFC 2047 section 8: structured comment versus unstructured text %s", (encoded, displayed) => {
+        expect(HeaderModel.getHeaderList(`From: a@example.test ${encoded}`)[0]?.value)
+            .toBe(`a@example.test ${displayed}`);
+        const unfolded = encoded.replace(/\r\n +/g, " ");
+        for (const name of ["Subject", "Comments", "X-Description"]) {
+            expect(HeaderModel.getHeaderList(`${name}: ${encoded}`)[0]?.value).toBe(unfolded);
+        }
+    });
+
+    test("preserves malformed unterminated structured syntax rather than guessing a phrase", () => {
+        for (const value of [
+            "\"=?UTF-8?Q?name?= <a@example.test>",
+            "a@example.test (=?UTF-8?Q?comment?=",
+            "=?UTF-8?Q?name?= <a@example.test",
+            "=?UTF-8?Q?name?= )"
+        ]) {
+            for (const name of ["From", "Keywords"]) {
+                expect(HeaderModel.getHeaderList(`${name}: ${value}`)[0]?.value).toBe(value);
+            }
+        }
+    });
+
     test("retains every folded DKIM signature in order through the model", async () => {
         const headers = [
             "DKIM-Signature: v=1; a=rsa-sha256; d=sender.example;",
@@ -171,5 +262,16 @@ describe("GetHeaderList Tests", () => {
                 "value": "multipart/alternative; boundary=\"ErclWH56b6W5=_?:\""
             }
         ]);
+    });
+});
+
+describe("Decode findings", () => {
+    test("tolerant recovery is reported as an info group on the affected row", async () => {
+        await Decoder.initialize();
+        const model = await HeaderModel.create("Subject: =?utf-8?q?a b?=\nFrom: a@b.com");
+        const group = model.violationGroups.find((g) => g.displayName === "Literal whitespace in encoded word");
+        expect(group?.severity).toBe("info");
+        expect(group?.violations[0]?.affectedSections.map((s) => s.header)).toEqual(["Subject"]);
+        expect(model.summary.rows.find((r) => r.header === "Subject")?.value).toBe("a b");
     });
 });
