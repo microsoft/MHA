@@ -12,11 +12,11 @@ Scorecard](https://api.securityscorecards.dev/projects/github.com/microsoft/MHA/
 Message Header Analyzer mail app.
 
 This is the source for the Message Header Analyzer. Install the app from the store here:
-<https://appsource.microsoft.com/en-us/product/office/WA104005406>
+<https://marketplace.microsoft.com/en-us/product/WA104005406>
 
 ## Obtain, Provide Feedback, and Contribute
 
-- Obtain: Install Message Header Analyzer from AppSource: <https://appsource.microsoft.com/en-us/product/office/WA104005406>
+- Obtain: Install Message Header Analyzer from the Microsoft Marketplace: <https://marketplace.microsoft.com/en-us/product/WA104005406>
 - Provide feedback (bugs/enhancements): Open a GitHub issue: <https://github.com/microsoft/MHA/issues>
 - Contribute code/docs: Submit a pull request to this repository and follow the contribution process in `CONTRIBUTING.md`: <https://github.com/microsoft/MHA/blob/main/CONTRIBUTING.md>
 
@@ -26,7 +26,7 @@ This section documents the external interface of the software, including where i
 
 ### End-user interface
 
-- AppSource install endpoint: <https://appsource.microsoft.com/en-us/product/office/WA104005406>
+- Microsoft Marketplace install endpoint: <https://marketplace.microsoft.com/en-us/product/WA104005406>
 - Standalone web interface URL: <https://mha.azurewebsites.net/pages/mha.html>
 - Outlook add-in interface: opened from an Outlook message in supported Outlook clients.
 
