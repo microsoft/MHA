@@ -11,9 +11,9 @@ import { Errors } from "../Errors";
 import { HeaderModel } from "../HeaderModel";
 import { mhaStrings } from "../mhaStrings";
 import { Strings } from "../Strings";
+import { initializeAbout } from "./About";
 import { DomUtils } from "./domUtils";
 import { initializePrinting } from "./Print";
-import { initializeStandaloneAbout } from "./StandaloneAbout";
 import { Table } from "./Table";
 
 let viewModel: HeaderModel | null = null;
@@ -153,7 +153,7 @@ async function copy(): Promise<void> {
 document.addEventListener("DOMContentLoaded", async function(): Promise<void> {
     initializePrinting();
     diagnostics.set("API used", "standalone");
-    initializeStandaloneAbout();
+    initializeAbout();
     table = new Table();
     table.initializeTableUI();
     table.makeResizablePane("inputHeaders", "sectionHeader", mhaStrings.mhaPrompt, () => true);

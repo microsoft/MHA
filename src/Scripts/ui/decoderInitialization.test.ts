@@ -11,7 +11,7 @@ jest.mock("../../Content/Office.css", () => ({}));
 jest.mock("../../Content/classicDesktopFrame.css", () => ({}));
 jest.mock("../fluentTheme", () => ({}));
 jest.mock("../Diag", () => ({ diagnostics: { set: jest.fn() } }));
-jest.mock("./StandaloneAbout", () => ({ initializeStandaloneAbout: jest.fn() }));
+jest.mock("./About", () => ({ initializeAbout: jest.fn() }));
 
 describe("decoder initialization failures", () => {
     test.each(["./mha", "./classicDesktopFrame"])("%s displays a persistent error without becoming ready", async (entry) => {

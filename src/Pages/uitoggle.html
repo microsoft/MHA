@@ -45,13 +45,9 @@
                         <span>Send telemetry</span>
                     </label>
                 </fieldset>
-                <div class="privacy-link">
-                    <small>
-                        <a href="privacy.html" id="privacy-link" target="_blank" rel="noopener noreferrer" aria-label="View privacy policy (opens in new tab)">privacy policy</a>
-                    </small>
-                </div>
             </section>
             <footer class="dialog-actions">
+                <fluent-button id="aboutButton">About</fluent-button>
                 <fluent-button id="actionsSettings-diag" aria-label="Open diagnostics">diagnostics</fluent-button>
                 <fluent-button appearance="primary" id="actionsSettings-OK" aria-label="Save settings and close">OK</fluent-button>
             </footer>
@@ -72,5 +68,6 @@
             </footer>
         </fluent-dialog>
     </main>
+    <%= aboutDialog %>
 </body>
 </html>

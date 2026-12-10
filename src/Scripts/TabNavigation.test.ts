@@ -300,7 +300,6 @@ describe("TabNavigation settings dialog", () => {
                     <label><fluent-radio id="selected-radio" tabindex="0"></fluent-radio></label>
                 </fluent-radio-group>
                 <fluent-checkbox id="telemetryInput" tabindex="0"></fluent-checkbox>
-                <a id="privacy-link" href="#">privacy</a>
                 <fluent-button id="actionsSettings-diag" tabindex="0"></fluent-button>
                 <fluent-button id="actionsSettings-OK" tabindex="0"></fluent-button>
             </fluent-dialog>

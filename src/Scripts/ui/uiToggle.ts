@@ -8,10 +8,12 @@ import "../../Content/fluentCommon.css";
 import "../../Content/uiToggle.css";
 
 import { ParentFrame } from "../ParentFrame";
+import { initializeAbout } from "./About";
 import { initializePrinting } from "./Print";
 
 Office.onReady(async (info) => {
     initializePrinting();
+    initializeAbout();
     if (info.host === Office.HostType.Outlook) {
         await ParentFrame.initUI();
     }

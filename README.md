@@ -49,6 +49,14 @@ This section documents the external interface of the software, including where i
 - The standalone About dialog and Outlook add-in diagnostics identify the build and source commit.
 - Build metadata is available as JSON at `/Pages/build-info.json`.
 - Local builds display `Local` and identify the Git commit on which the working tree is based.
+- About links to [third-party notices](./THIRD-PARTY-NOTICES.md) in the repository,
+  from both standalone and Outlook Settings. After dependency updates, run
+  `npm run notices` with the locked dependencies installed to regenerate the
+  Markdown, including full license and notice text for direct and transitive
+  runtime dependencies. Missing license text or installed-version mismatches
+  fail generation. Reviewed upstream copies live in `src/data/licenses`.
+  An isolated installation of the same lockfile can be used with
+  `npm run notices -- --dependencies C:\path\to\checkout`.
 
 ## Installation Procedure
 
