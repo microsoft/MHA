@@ -1,5 +1,6 @@
 /* Import shared Fluent UI styles */
 @import url("fluentCommon.css");
+@import url("print.css");
 
 body, html {
     width: 100%;

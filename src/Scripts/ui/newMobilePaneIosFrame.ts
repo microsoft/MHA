@@ -23,6 +23,7 @@ import { HeaderModel } from "../HeaderModel";
 import { mhaStrings } from "../mhaStrings";
 import { Poster } from "../Poster";
 import { DomUtils } from "./domUtils";
+import { initializePrinting } from "./Print";
 import { createRawHeader } from "./rawHeader";
 import { ViolationUI } from "./ViolationUI";
 import { OtherRow } from "../row/OtherRow";
@@ -531,6 +532,7 @@ function eventListener(event: MessageEvent): void {
 
 document.addEventListener("DOMContentLoaded", async function(): Promise<void> {
     try {
+        initializePrinting();
         initializeFramework7();
         updateStatus(mhaStrings.mhaLoading);
         await Decoder.initialize();

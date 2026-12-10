@@ -18,6 +18,7 @@ import { Row } from "../row/Row";
 import { SummaryRow } from "../row/SummaryRow";
 import { TabNavigation } from "../TabNavigation";
 import { DomUtils } from "./domUtils";
+import { initializePrinting } from "./Print";
 import { createRawHeader } from "./rawHeader";
 import { ViolationUI } from "./ViolationUI";
 import { RuleViolation, ViolationGroup } from "../rules/types/AnalysisTypes";
@@ -477,6 +478,7 @@ function eventListener(event: MessageEvent): void {
 // Initialize when DOM is ready
 document.addEventListener("DOMContentLoaded", async function(): Promise<void> {
     try {
+        initializePrinting();
         initializeFluentUI();
         updateStatus(mhaStrings.mhaLoading);
         await Decoder.initialize();
