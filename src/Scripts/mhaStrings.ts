@@ -13,6 +13,7 @@ export const mhaStrings = {
     mhaAnalyzed: "Headers analyzed successfully",
     mhaCleared: "Headers cleared",
     mhaCopied: "Copied to clipboard!",
+    mhaCopyFailed: "Could not copy to the clipboard. Select and copy the headers manually.",
     mhaNoHeaders: "Please enter headers to analyze",
     mhaNothingToCopy: "No analysis results to copy",
 

@@ -44,7 +44,7 @@ export class HeaderModel {
             await Decoder.initialize();
             model.parseHeaders(headers);
             await model.analyzeRules();
-            Poster.postMessageToParent("modelToString", model.toString());
+            Poster.postMessageToParent("modelToString", { headers, text: model.toString() });
         }
 
         return model;

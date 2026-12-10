@@ -38,6 +38,8 @@ export class ParentFrame {
     private static deferredStatus: string[] = [];
     private static headers = "";
     private static modelToString = "";
+    private static headerRequestId = 0;
+    private static copyStatusTimeout: ReturnType<typeof setTimeout> | undefined;
     protected static telemetryCheckbox: FluentCheckbox | null = null;
 
     private static choices: Array<Choice> = [
@@ -62,6 +64,7 @@ export class ParentFrame {
     }
 
     private static render(): void {
+        ParentFrame.modelToString = "";
         if (ParentFrame.headers) diagnostics.trackEvent({ name: "analyzeHeaders" });
         ParentFrame.postMessageToFrame("renderItem", ParentFrame.headers);
     }
@@ -107,15 +110,24 @@ export class ParentFrame {
                     Errors.log(JSON.parse(event.data.data.error), event.data.data.message);
                     break;
                 case "modelToString":
-                    ParentFrame.modelToString = event.data.data;
+                    if (event.source === ParentFrame.iFrame && ParentFrame.headers
+                        && event.data.data?.headers === ParentFrame.headers
+                        && typeof event.data.data.text === "string") {
+                        ParentFrame.modelToString = event.data.data.text;
+                    }
                     break;
             }
         }
     }
 
     private static async loadNewItem() {
+        const requestId = ++ParentFrame.headerRequestId;
+        ParentFrame.headers = "";
+        ParentFrame.render();
+        ParentFrame.showCopyStatus("");
         if (Office.context.mailbox.item) {
             await GetHeaders.send(function (headers: string, apiUsed: string): void {
+                if (requestId !== ParentFrame.headerRequestId) return;
                 ParentFrame.headers = headers;
                 diagnostics.set("API used", apiUsed);
                 ParentFrame.render();
@@ -162,6 +174,7 @@ export class ParentFrame {
 
     // Display primary UI
     private static go(choice: Choice): void {
+        ParentFrame.modelToString = "";
         ParentFrame.iFrame = null;
         ParentFrame.currentChoice = choice;
         (document.getElementById("uiFrame") as HTMLIFrameElement).src = choice.url;
@@ -338,28 +351,39 @@ export class ParentFrame {
         });
 
         const copyButton = document.getElementById("copyButton");
-        copyButton?.addEventListener("click", () => {
-            Strings.copyToClipboard(ParentFrame.modelToString);
-
-            // Show status message for accessibility
-            const statusMessage = document.getElementById("statusMessage");
-            if (statusMessage) {
-                statusMessage.textContent = mhaStrings.mhaCopied;
-                statusMessage.classList.add("show");
-
-                // Hide after 2 seconds
-                setTimeout(() => {
-                    statusMessage.classList.remove("show");
-                    statusMessage.textContent = "";
-                }, 2000);
+        copyButton?.addEventListener("click", async () => {
+            ParentFrame.showCopyStatus("");
+            if (!ParentFrame.modelToString) {
+                ParentFrame.showCopyStatus(mhaStrings.mhaNothingToCopy);
+                return;
             }
-
-            // Maintain focus on copy button for keyboard users
             copyButton.focus();
+            const requestId = ParentFrame.headerRequestId;
+            try {
+                await Strings.copyToClipboard(ParentFrame.modelToString);
+                if (requestId === ParentFrame.headerRequestId) ParentFrame.showCopyStatus(mhaStrings.mhaCopied);
+            } catch {
+                Errors.logMessage(mhaStrings.mhaCopyFailed);
+                if (requestId === ParentFrame.headerRequestId) ParentFrame.showCopyStatus(mhaStrings.mhaCopyFailed, 0);
+            }
         });
 
         // Initialize tab navigation handling
         TabNavigation.initialize();
+    }
+
+    private static showCopyStatus(message: string, duration = 2000): void {
+        clearTimeout(ParentFrame.copyStatusTimeout);
+        const status = document.getElementById("statusMessage");
+        if (!status) return;
+        status.textContent = message;
+        status.classList.toggle("show", message !== "");
+        if (message && duration > 0) {
+            ParentFrame.copyStatusTimeout = setTimeout(() => {
+                status.classList.remove("show");
+                status.textContent = "";
+            }, duration);
+        }
     }
 
     public static setSendTelemetryUI(sendTelemetry: boolean) {
