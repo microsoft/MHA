@@ -111,7 +111,85 @@ describe("RFC 2047 decoding properties", () => {
     });
 });
 
+describe("RFC 2231 extensions to RFC 2047 encoded words", () => {
+    test("decodes the RFC 2231 section 5 From example", () => {
+        expect(Decoder.clean2047Encoding("From: =?US-ASCII*EN?Q?Keith_Moore?= <moore@cs.utk.edu>"))
+            .toBe("From: Keith Moore <moore@cs.utk.edu>");
+    });
+
+    test.each([
+        ["=?US-ASCII*EN?Q?Keith_Moore?=", "Keith Moore"],
+        ["=?UTF-8*fr?B?w6k=?=", "é"],
+        ["=?UTF-8*fr?Q?caf=C3=A9?=", "café"]
+    ])("decodes language-tagged encoded word %s", (source, expected) => {
+        expect(Decoder.clean2047Encoding(source)).toBe(expected);
+    });
+
+    test.each([
+        "=?not-a-charset*en?Q?=C3=A9?=",
+        "=?UTF-8*en?Q?=C3?=",
+        "=?UTF-8*en?Q?bad=GG?=",
+        "=?UTF-8*en?B?!!!!?=",
+        "=?bogus*en?q?=C3=A9?=",
+        "=?UTF-8*en?b?!!!!?=",
+        "=?UTF-8*en*fr?Q?text?="
+    ])("preserves invalid encoded word %s", (source) => {
+        expect(Decoder.clean2047Encoding(source)).toBe(source);
+    });
+
+    test("retains whitespace around failed language-tagged words", () => {
+        const source = "=?bogus*en?Q?=C3=A9?=  =?bogus*en?Q?=C3=A9?=";
+        expect(Decoder.clean2047Encoding(source)).toBe(source);
+    });
+
+    test("preserves language-tagged words when charset conversion fails", () => {
+        const decode = jest.spyOn(Decoder, "decodeHexCodepage").mockImplementation(() => {
+            throw new RangeError("Charset unavailable");
+        });
+        try {
+            const source = "=?UTF-8*fr?Q?=C3=A9?=";
+            expect(Decoder.clean2047Encoding(source)).toBe(source);
+        } finally {
+            decode.mockRestore();
+        }
+    });
+
+    test("decodes valid language-tagged words and preserves invalid ones with the legacy decoder", async () => {
+        const native = window.TextDecoder;
+        Object.defineProperty(window, "TextDecoder", { value: undefined, configurable: true });
+        try {
+            await Decoder.initialize();
+            expect(Decoder.clean2047Encoding("=?UTF-8*fr?Q?caf=C3=A9?=")).toBe("café");
+            expect(Decoder.clean2047Encoding("=?UTF-8*fr?B?w6k=?=")).toBe("é");
+            expect(Decoder.clean2047Encoding("=?bogus*en?Q?=C3=A9?=")).toBe("=?bogus*en?Q?=C3=A9?=");
+            expect(Decoder.clean2047Encoding("=?GB2312*zh?Q?=D6?=")).toBe("=?GB2312*zh?Q?=D6?=");
+        } finally {
+            Object.defineProperty(window, "TextDecoder", { value: native, configurable: true });
+        }
+    });
+});
+
 describe("2047 Tests", () => {
+    test.each(["ISO-2022-JP", "ISO-2022-JP*ja"])("decodes complete Q-word byte streams for %s", (charset) => {
+        const source = "=1B$BF|K\\8l=1B(B";
+
+        expect(Decoder.decodeQuoted(charset, source)).toBe("日本語");
+        expect(Decoder.clean2047Encoding(`=?${charset}?Q?${source}?=`)).toBe("日本語");
+    });
+
+    test.each([
+        ["=?UTF-8?B?!!!!?= =?UTF-8?Q?next?=", "=?UTF-8?B?!!!!?= next"],
+        ["=?UTF-8?Q?first?=\r\n =?UTF-8?b?!!!!?=", "first\r\n =?UTF-8?b?!!!!?="],
+        ["=?UTF-8?b?!!!!?=\t =?UTF-8?B?!!!!?=", "=?UTF-8?b?!!!!?=\t =?UTF-8?B?!!!!?="],
+        ["=?bogus?q?=41?=  =?UTF-8?B?bmV4dA==?=", "=?bogus?q?=41?=  next"]
+    ])("preserves failed words and their separating whitespace: %s", (source, expected) => {
+        expect(Decoder.clean2047Encoding(source)).toBe(expected);
+    });
+
+    test("preserves literal Unicode when tolerating malformed Q words", () => {
+        expect(Decoder.clean2047Encoding("=?UTF-8?Q?caf\u00e9_=E2=82=AC?=")).toBe("café €");
+    });
+
     test("preserves spaces between literal encoded-word delimiters", () => {
         expect(Decoder.clean2047Encoding("status?= =?pending")).toBe("status?= =?pending");
         expect(Decoder.clean2047Encoding("?= =?UTF-8?Q?done?=")).toBe("?= done");

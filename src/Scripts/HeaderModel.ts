@@ -1,4 +1,5 @@
 import { Decoder } from "./2047";
+import { MimeDecoder } from "./2231";
 import { Poster } from "./Poster";
 import { AntiSpamReport } from "./row/Antispam";
 import { ForefrontAntiSpamReport } from "./row/ForefrontAntispam";
@@ -116,12 +117,13 @@ export class HeaderModel {
             break headerSection;
         }
 
-        // 2047 decode our headers now
+        // Decode MIME parameters separately; encoded words are not valid parameter values.
         headerList.forEach((header: Header) => {
-            // Clean 2047 encoding
             // Strip nulls
             // Strip trailing carriage returns
-            header.value = Decoder.clean2047Encoding(header.value).replace(/\0/g, "").replace(/[\n\r]+$/, "");
+            const isMime = /^(content-type|content-disposition)$/i.test(header.header);
+            const decoded = isMime ? MimeDecoder.decodeParameters(header.value) : Decoder.clean2047Encoding(header.value);
+            header.value = decoded.replace(/\0/g, "").replace(/[\n\r]+$/, "");
         });
 
         return headerList;
