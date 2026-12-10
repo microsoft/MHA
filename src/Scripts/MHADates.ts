@@ -19,9 +19,9 @@ export class MHADates {
         // Replace dashes with slashes
         date = date.replace(/\s*(\d{1,2})-(\d{1,2})-(\d{4})/g, "$1/$2/$3");
 
-        // If we don't have a +xxxx or -xxxx on our date, it will be interpreted in local time
-        // This likely isn't the intended timezone, so we add a +0000 to get UTC
-        const offset: RegExpMatchArray | null = date.match(/[+|-]\d{4}/);
+        // Without a numeric or RFC named zone, dates are interpreted in local time.
+        // Default a missing zone to UTC.
+        const offset: RegExpMatchArray | null = date.match(/[+-]\d{4}|(?:^|\s)(?:UT|GMT|[ECMP][SD]T)(?=\s*(?:\([^()]*\)\s*)*$)/i);
         const originalDate: string = date;
         let offsetAdded = false;
         if (!offset || offset.length !== 1) {

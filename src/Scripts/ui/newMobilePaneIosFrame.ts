@@ -1,21 +1,30 @@
 import "framework7/css";
-import "framework7/css/bundle";
+import "framework7/components/accordion/css";
+import "framework7/components/dialog/css";
+import "framework7/components/popover/css";
+import "framework7/components/preloader/css";
+import "framework7/components/progressbar/css";
+import "framework7/components/tabs/css";
+import "framework7/components/timeline/css";
 import "framework7-icons/css/framework7-icons.css";
 import "../../Content/newMobilePaneIosFrame.css";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
-import Framework7 from "framework7";
 import Accordion from "framework7/components/accordion";
 import Dialog from "framework7/components/dialog";
 import Popover from "framework7/components/popover";
 import Preloader from "framework7/components/preloader";
 import Progressbar from "framework7/components/progressbar";
 import Tabs from "framework7/components/tabs";
+import Framework7 from "framework7/lite";
 
+import { Decoder } from "../2047";
 import { HeaderModel } from "../HeaderModel";
 import { mhaStrings } from "../mhaStrings";
 import { Poster } from "../Poster";
 import { DomUtils } from "./domUtils";
+import { initializePrinting } from "./Print";
+import { createRawHeader } from "./rawHeader";
 import { ViolationUI } from "./ViolationUI";
 import { OtherRow } from "../row/OtherRow";
 import { ReceivedRow } from "../row/ReceivedRow";
@@ -302,13 +311,14 @@ function buildReceivedTab(viewModel: HeaderModel): void {
 
             const popoverContent = popoverClone.querySelector(".popover-content") as HTMLElement;
 
-            addCalloutEntry("From", row.from.value, popoverContent);
-            addCalloutEntry("To", row.by.value, popoverContent);
-            addCalloutEntry("Time", row.date.value, popoverContent);
-            addCalloutEntry("Type", row.with.value, popoverContent);
-            addCalloutEntry("ID", row.id.value, popoverContent);
-            addCalloutEntry("For", row.for.value, popoverContent);
-            addCalloutEntry("Via", row.via.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedFrom, row.from.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaTo, row.by.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedTime, row.date.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedType, row.with.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedId, row.id.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedFor, row.for.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedVia, row.via.value, popoverContent);
+            addCalloutEntry(mhaStrings.mhaReceivedAdditionalInformation, row.unparsed.value, popoverContent);
 
             receivedContent.appendChild(popoverClone);
         });
@@ -339,7 +349,11 @@ function buildAntispamTab(viewModel: HeaderModel): void {
 
         const ul = clone.querySelector("ul") as HTMLElement;
         viewModel.forefrontAntiSpamReport.rows.forEach((row: Row) => {
-            addSpamReportRow(row, ul, viewModel);
+            if (row.header === "source") {
+                if (row.value) clone.appendChild(createRawHeader(row.headerName, row.value));
+            } else {
+                addSpamReportRow(row, ul, viewModel);
+            }
         });
 
         antispamContent.appendChild(clone);
@@ -355,7 +369,11 @@ function buildAntispamTab(viewModel: HeaderModel): void {
 
         const ul = clone.querySelector("ul") as HTMLElement;
         viewModel.antiSpamReport.rows.forEach((row: Row) => {
-            addSpamReportRow(row, ul, viewModel);
+            if (row.header === "source") {
+                if (row.value) clone.appendChild(createRawHeader(row.headerName, row.value));
+            } else {
+                addSpamReportRow(row, ul, viewModel);
+            }
         });
 
         antispamContent.appendChild(clone);
@@ -512,10 +530,12 @@ function eventListener(event: MessageEvent): void {
     }
 }
 
-document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", async function(): Promise<void> {
     try {
+        initializePrinting();
         initializeFramework7();
         updateStatus(mhaStrings.mhaLoading);
+        await Decoder.initialize();
         window.addEventListener("message", eventListener, false);
         document.addEventListener("keydown", handlePopoverDismissalKeys);
         Poster.postMessageToParent("frameActive");

@@ -1,7 +1,7 @@
 import { expect } from "@jest/globals";
 import type { MatcherFunction } from "expect";
 
-// Strip stack of rows with jest.
+// Strip test-runner and Node-internal frames from comparisons only.
 // Used to normalize cross environment differences strictly for testing purposes
 // Real stacks sent up will contain cross browser quirks
 function cleanStack(stack: string[]) {
@@ -13,6 +13,7 @@ function cleanStack(stack: string[]) {
             .replace(/[A-Z]:\\.*?\\.*\\src\\/, "src\\") // Remove path prefix that start <drive letter>:\src\MHA
             .replace(/Function\.get \[as parse\]/, "Function.parse") // normalize function name
             .replace(/.*jest.*/, "") // Don't care about jest internals
+            .replace(/^.* \(node:internal\/[^)]*\)$/, "")
             .replace(/:\d+:\d*\)/, ")") // remove column and line # since they may vary
         ;
     }).filter(function (item: string): boolean {

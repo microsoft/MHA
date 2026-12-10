@@ -49,6 +49,14 @@ This section documents the external interface of the software, including where i
 - The standalone About dialog and Outlook add-in diagnostics identify the build and source commit.
 - Build metadata is available as JSON at `/Pages/build-info.json`.
 - Local builds display `Local` and identify the Git commit on which the working tree is based.
+- About links to [third-party notices](./THIRD-PARTY-NOTICES.md) in the repository,
+  from both standalone and Outlook Settings. After dependency updates, run
+  `npm run notices` with the locked dependencies installed to regenerate the
+  Markdown, including full license and notice text for direct and transitive
+  runtime dependencies. Missing license text or installed-version mismatches
+  fail generation. Reviewed upstream copies live in `src/data/licenses`.
+  An isolated installation of the same lockfile can be used with
+  `npm run notices -- --dependencies C:\path\to\checkout`.
 
 ## Installation Procedure
 
@@ -81,6 +89,7 @@ Here is a standalone Message Header Analyzer running the same backend code as th
 ## Unit Tests
 
 - Testing policy, local test workflow, coverage requirements, and CI details are documented in [TESTING.md](./TESTING.md).
+- `npm test` includes parser properties; `npm run fuzz` runs longer campaigns. Nightly fuzzing files assigned, replayable bug reports. See [TESTING.md](./TESTING.md#parser-property-tests).
 
 ## Mobile
 
@@ -90,31 +99,47 @@ For both IOS and Android click open an email, then press the three dots under th
 
 ### Install and prereqs
 
-1. Ensure [node.js (LTS)](https://nodejs.org/en) is installed
+1. Install [Node.js](https://nodejs.org/en) 22.22.2+, 24.15.0+, or 26+ and npm 12.0.2+.
+   Use an LTS release; the supported ranges are recorded in `package.json`.
 1. Clone the repo to your local drive
-1. Run the following to install packages: `npm install`
+1. Install the committed dependency versions: `npm ci`
+
+Supported browsers must provide ES2022.
 
 ### Manual build
 
+- The IIS configuration in [Web.config](./Web.config) disables ASP.NET debugging
+  and sets a one-year HSTS policy. Fluent UI components are bundled from npm
+  dependencies rather than loaded from an unversioned runtime URL.
 - The commands below for unit/site/add-in testing will also build before starting the server, but you can also build on demand.
 - Manual build: `npm run build`
 - For continuous build on changes, you can use watch: `npm run watch`
 
 ### Live site testing
 
-- Start the dev server: `npm run dev-server`
-- Run website locally: <https://localhost:44336/Pages/mha.html>
-- Changes made to source should live compile and reload page. Ctrl+R/refresh as needed.
+1. Run `npm run dev-server` and leave it running.
+1. In VS Code's Run and Debug dropdown, select **Website (Edge)** and press F5
+   (or Ctrl+F5 without debugging). This opens the standalone analyzer at
+   <https://localhost:44336/Pages/mha.html>; no Outlook or sideloading is needed.
+1. Paste test headers and analyze them. Set a TypeScript breakpoint in
+   `src/Scripts/table/Received.ts` to step through Received-header parsing.
+1. Source edits compile and reload automatically. Reanalyze the same input after
+   changes; refresh if necessary. Stop Debugging closes the debugging session,
+   not the separately running dev server.
+
 
 ### Add-in testing (Command line)
 
 - Close Outlook
-- Start the dev server: `npm start`
+- Start the add-in: `npm run start:desktop`
 - Outlook should start with add-in added as "View Headers Debug Local"
 - Changes made to source should live compile and reload in Outlook. Ctrl+R/refresh as needed.
 
 ### Add-in testing (VSCode)
 
+- With the dev server running, select **Outlook Desktop (Edge Chromium)** and
+  press F5. The task runs `npm run start:desktop`, which selects Outlook once
+  via `--app Outlook`. This is separate from **Website (Edge)** testing.
 - Follow the steps for [using the Visual Studio Code debugger](https://learn.microsoft.com/en-us/office/dev/add-ins/testing/debug-desktop-using-edge-chromium#use-the-visual-studio-code-debugger).
 
 ### Add-in testing (Outlook Web App)

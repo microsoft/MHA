@@ -1,9 +1,12 @@
-import { Decoder } from "./2047";
+import { DecodeFinding, Decoder } from "./2047";
+import { MimeDecoder } from "./2231";
+import { HeaderDecoder } from "./HeaderDecoder";
 import { Poster } from "./Poster";
 import { AntiSpamReport } from "./row/Antispam";
 import { ForefrontAntiSpamReport } from "./row/ForefrontAntispam";
 import { Header } from "./row/Header";
 import { rulesService } from "./rules";
+import { FieldFinding, buildDecodeFindingGroups } from "./rules/DecodeFindingGroups";
 import { ViolationGroup } from "./rules/types/AnalysisTypes";
 import { Summary } from "./Summary";
 import { Other } from "./table/Other";
@@ -17,6 +20,7 @@ export class HeaderModel {
     public antiSpamReport: AntiSpamReport;
     public otherHeaders: Other;
     public violationGroups: ViolationGroup[];
+    private decodeFindings: FieldFinding[] = [];
     private hasDataInternal: boolean;
     private statusInternal: string;
     public get hasData(): boolean { return this.hasDataInternal || !!this.statusInternal; }
@@ -40,9 +44,10 @@ export class HeaderModel {
         const model = new HeaderModel();
 
         if (headers) {
+            await Decoder.initialize();
             model.parseHeaders(headers);
             await model.analyzeRules();
-            Poster.postMessageToParent("modelToString", model.toString());
+            Poster.postMessageToParent("modelToString", { headers, text: model.toString() });
         }
 
         return model;
@@ -50,10 +55,14 @@ export class HeaderModel {
 
     private async analyzeRules(): Promise<void> {
         const validationResult = await rulesService.analyzeHeaders(this);
-        this.violationGroups = validationResult.violationGroups;
+        const rows = [...this.summary.rows, ...this.otherHeaders.rows];
+        this.violationGroups = [
+            ...validationResult.violationGroups,
+            ...buildDecodeFindingGroups(this.decodeFindings, rows)
+        ];
     }
 
-    public static getHeaderList(headers: string): Header[] {
+    public static getHeaderList(headers: string, findings: FieldFinding[] = []): Header[] {
         // First, break up out input by lines.
         // Keep empty lines for recognizing the boundary between the header section & the body.
         const lines: string[] = headers.split(/\r\n|\r|\n/);
@@ -75,12 +84,13 @@ export class HeaderModel {
 
                 // Recognizing a header:
                 // - First colon comes before first white space.
+                // - Field names allow printable ASCII except colon (RFC 5322, 2.2).
                 // - We're not strictly honoring white space folding because initial white space
                 // - is commonly lost. Instead, we heuristically assume that space before a colon must have been folded.
                 // This expression will give us:
                 // match[1] - everything before the first colon, assuming no spaces (header).
                 // match[2] - everything after the first colon (value).
-                const match: RegExpMatchArray | null = line.match(/(^[\w-.]*?): ?(.*)/);
+                const match: RegExpMatchArray | null = line.match(/^([\x21-\x39\x3b-\x7e]+): ?(.*)/);
 
                 // There's one false positive we might get: if the time in a Received header has been
                 // folded to the next line, the line might start with something like "16:20:05 -0400".
@@ -114,22 +124,31 @@ export class HeaderModel {
             break headerSection;
         }
 
-        // 2047 decode our headers now
+        // Decode MIME parameters separately; encoded words are not valid parameter values.
         headerList.forEach((header: Header) => {
-            // Clean 2047 encoding
             // Strip nulls
             // Strip trailing carriage returns
-            header.value = Decoder.clean2047Encoding(header.value).replace(/\0/g, "").replace(/[\n\r]+$/, "");
+            const isMime = /^(content-type|content-disposition)$/i.test(header.header);
+            const decoded = isMime ? MimeDecoder.decodeParameters(header.value) : HeaderModel.decodeValue(header, findings);
+            header.value = decoded.replace(/\0/g, "").replace(/[\n\r]+$/, "");
         });
 
         return headerList;
+    }
+
+    private static decodeValue(header: Header, findings: FieldFinding[]): string {
+        const found: DecodeFinding[] = [];
+        const decoded = HeaderDecoder.decode(header.header, header.value, found);
+        found.forEach((finding) => findings.push({ ...finding, field: header.header }));
+        return decoded;
     }
 
     public parseHeaders(headers: string): void {
         // Initialize originalHeaders in case we have parsing problems
         // Flatten CRLF to LF to avoid extra blank lines
         this.originalHeaders = headers.replace(/(?:\r\n|\r|\n)/g, "\n");
-        const headerList: Header[] = HeaderModel.getHeaderList(headers);
+        this.decodeFindings = [];
+        const headerList: Header[] = HeaderModel.getHeaderList(headers, this.decodeFindings);
 
         if (headerList.length > 0) {
             this.hasDataInternal = true;

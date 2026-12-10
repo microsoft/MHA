@@ -2,6 +2,7 @@ import { OtherRow } from "../../row/OtherRow";
 import { AndValidationRule } from "../types/AndValidationRule";
 import { HeaderSectionMissingRule } from "../types/HeaderSectionMissingRule";
 import { HeaderSection, IAndRuleData, IComplexValidationRule, IRuleData, ISimpleValidationRule, IValidationRule } from "../types/interfaces";
+import { ReplyToMismatchRule } from "../types/ReplyToMismatchRule";
 import { SimpleValidationRule } from "../types/SimpleValidationRule";
 
 // Add the rule to the rulesFlagged component of the toObject.  This is used
@@ -46,7 +47,7 @@ function addRuleFlagged( toObject: HeaderSection, rule: IValidationRule | IValid
 type ValidationRule = ISimpleValidationRule | IComplexValidationRule;
 
 export class HeaderValidationRulesEngine {
-    private validationRuleSet: ValidationRule[] = [];
+    private validationRuleSet: ValidationRule[] = [new ReplyToMismatchRule()];
     /**
      * Find all the Violations that exist in the section. This only tests for violations of simple rules
      * (rules that implement 'violatesRule') as complex rules apply across multiple sections.
@@ -129,7 +130,7 @@ export class HeaderValidationRulesEngine {
      */
     public setRules(simpleRuleSet?: IRuleData[], andRuleSet?: IAndRuleData[]): void {
         // Clear existing rules
-        this.validationRuleSet = [];
+        this.validationRuleSet = [new ReplyToMismatchRule()];
 
         if (simpleRuleSet) {
             for (let ruleIndex = 0; ruleIndex < simpleRuleSet.length; ruleIndex++) {

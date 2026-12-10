@@ -47,7 +47,7 @@ export class Other extends DataTable {
         if (!this.exists()) return "";
         const ret: string[] = ["Other"];
         this.rows.forEach(function (row) {
-            if (row.value) { ret.push(row.value); }
+            ret.push(row.header ? row.toString() : row.value);
         });
         return ret.join("\n");
     }

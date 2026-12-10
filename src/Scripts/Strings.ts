@@ -1,35 +1,53 @@
 import { diagnostics } from "./Diag";
 
 export class Strings {
-    public static copyToClipboard(str: string): void {
+    public static async copyToClipboard(str: string): Promise<void> {
+        let succeeded = false;
+        if (typeof document.execCommand === "function") {
+            try {
+                succeeded = Strings.copyWithTextarea(str);
+            } catch {
+                diagnostics.trackEvent({ name: "copy", properties: { succeeded: false, style: "textarea", threw: true } });
+            }
+            diagnostics.trackEvent({ name: "copy", properties: { succeeded, style: "textarea" } });
+        }
+        if (succeeded) return;
+
+        if (typeof navigator.clipboard?.writeText !== "function") {
+            throw new Error("Clipboard access is unavailable.");
+        }
+        await navigator.clipboard.writeText(str);
+        diagnostics.trackEvent({ name: "copy", properties: { succeeded: true, style: "navigator" } });
+    }
+
+    private static copyWithTextarea(str: string): boolean {
+        const activeElement = document.activeElement;
+        const input = activeElement instanceof HTMLInputElement || activeElement instanceof HTMLTextAreaElement ? activeElement : null;
+        const start = input?.selectionStart ?? null;
+        const end = input?.selectionEnd ?? null;
+        const direction = input?.selectionDirection ?? "none";
+        const selection = document.getSelection();
+        const ranges: Range[] = [];
+        if (selection) {
+            for (let index = 0; index < selection.rangeCount; index++) ranges.push(selection.getRangeAt(index).cloneRange());
+        }
         const textArea: HTMLTextAreaElement = document.createElement("textarea");
-        textArea.style.position = "absolute";
-        textArea.style.opacity = "0";
+        textArea.className = "sr-only";
+        textArea.setAttribute("aria-hidden", "true");
         textArea.value = str;
         document.body.appendChild(textArea);
-        textArea.select();
-        const succeeded: boolean = document.execCommand("copy");
-        document.body.removeChild(textArea);
-        diagnostics.trackEvent({ name: "copy", properties: { succeeded: succeeded, style: "textarea" } });
-
-        if (!succeeded) {
-            try {
-                navigator.clipboard.writeText(str).then(function (): void {
-                    diagnostics.trackEvent({ name: "copy", properties: { succeeded: "true", style: "navigator" } });
-                }, function () {
-                    diagnostics.trackEvent({ name: "copy", properties: { succeeded: "false", style: "navigator" } });
-                });
-            }
-            catch { /**/ }
-        }
-
         try {
-            const queryOpts: PermissionDescriptor = { name: "clipboard-write" as PermissionName };
-            navigator.permissions.query(queryOpts).then(function (result: PermissionStatus) {
-                diagnostics.trackEvent({ name: "copy", properties: { succeeded: succeeded, style: "permissions", clipboardWrite: result.state } });
-            });
+            textArea.select();
+            return document.execCommand("copy");
+        } finally {
+            textArea.remove();
+            if (activeElement instanceof HTMLElement) activeElement.focus({ preventScroll: true });
+            if (input && start !== null && end !== null) input.setSelectionRange(start, end, direction);
+            if (selection) {
+                selection.removeAllRanges();
+                ranges.forEach(range => selection.addRange(range));
+            }
         }
-        catch { /**/ }
     }
 
     private static headerToURLMap: string[][] = [

@@ -53,6 +53,65 @@ describe("Table", () => {
         expect(table["viewModel"]).toEqual(viewModel);
     });
 
+    it.each([
+        ["forefrontAntiSpamReport", "X-Forefront-Antispam-Report", "SFV:NSPM;(null);FUTURE:<img src=x onerror=alert(1)>;"],
+        ["antiSpamReport", "X-Microsoft-Antispam", "BCL:1;(null);FUTURE:<img src=x onerror=alert(1)>;"]
+    ])("shows the original %s header once in a collapsed disclosure", async (tableId, headerName, source) => {
+        const model = await HeaderModel.create(`${headerName}: ${source}`);
+        table.rebuildSections(model);
+
+        const section = document.getElementById(tableId)!;
+        const details = section.querySelector("details");
+        expect(details).not.toBeNull();
+        expect(details?.open).toBe(false);
+        expect(details?.querySelector("summary")?.textContent).toContain(headerName);
+        expect(details?.querySelector("code")?.textContent).toBe(`${headerName}: ${source}`);
+        expect(section.querySelector("img")).toBeNull();
+        expect(section.querySelectorAll("details")).toHaveLength(1);
+        const rows = section.querySelectorAll("tr");
+        expect(rows.item(rows.length - 1)).toBe(details?.closest("tr"));
+        expect(Array.from(section.querySelectorAll(".summaryHeader"), cell => cell.textContent)).not.toContain("Source header");
+        expect(model.toString()).toContain(`Source header: ${source}`);
+
+        table.rebuildSections(model);
+        expect(section.querySelectorAll("details")).toHaveLength(1);
+        table.rebuildSections(await HeaderModel.create("Subject: no antispam headers"));
+        expect(section.querySelector("details")).toBeNull();
+    });
+
+    it("shows unparsed Received information as text without inventing a host", async () => {
+        const information = "(qmail 47739 invoked by uid 1001 <img src=x onerror=alert(1)>)";
+        const model = await HeaderModel.create(`Received: ${information}; 29 Jan 2022 20:18:48 -0000`);
+        table.rebuildSections(model);
+
+        const cell = document.querySelector("#receivedHeaders td[headers='unparsed_header']");
+        expect(cell?.textContent).toBe(information);
+        expect(cell?.classList.contains("hiddenElement")).toBe(false);
+        expect(cell?.querySelector("img")).toBeNull();
+        expect(document.querySelector("#receivedHeaders td[headers='from_header']")?.textContent).toBe("");
+        expect(document.querySelector("#receivedHeaders td[headers='by_header']")?.textContent).toBe("");
+    });
+
+    it("renders all DKIM signatures, including identical duplicates, after rebuilding", async () => {
+        const headers = [
+            "DKIM-Signature: v=1; d=sender.example; b=firstSignature",
+            "DKIM-Signature: v=1; d=relay.example; b=secondSignature",
+            "DKIM-Signature: v=1; d=sender.example; b=firstSignature"
+        ].join("\r\n");
+        const model = await HeaderModel.create(headers);
+
+        table.rebuildSections(model);
+        table.rebuildSections(model);
+
+        const rendered = Array.from(document.querySelectorAll("#otherHeaders tr:not(.tableHeader)"));
+        expect(rendered.map(row => row.querySelector("[headers='value_header']")?.textContent)).toEqual([
+            "v=1; d=sender.example; b=firstSignature",
+            "v=1; d=relay.example; b=secondSignature",
+            "v=1; d=sender.example; b=firstSignature"
+        ]);
+        expect(rendered.every(row => row.querySelector("[headers='header_header']")?.textContent === "DKIM-Signature")).toBe(true);
+    });
+
     it("should recalculate visibility", () => {
         table.recalculateVisibility();
         table["visibilityBindings"].forEach(binding => {
@@ -60,6 +119,16 @@ describe("Table", () => {
             const hasHiddenClass = element ? element.classList.contains("hiddenElement") : false;
             expect(hasHiddenClass).toBe(!binding.visible(table));
         });
+    });
+
+    it("leaves time and delay blank when a Received timestamp is missing", async () => {
+        const model = await HeaderModel.create("Received: from sender.example(comment)by(receiver) receiver.example with ESMTP; ");
+        table.rebuildSections(model);
+
+        expect(document.querySelector("#receivedHeaders td[headers='date_header']")?.textContent).toBe("");
+        expect(document.querySelector("#receivedHeaders td[headers='delay_header']")?.textContent?.trim()).toBe("");
+        expect(document.querySelector("#receivedHeaders td[headers='with_header']")?.textContent).toBe("ESMTP");
+        expect(model.summary.totalTime).toBe("");
     });
 
     it("should toggle collapse", () => {

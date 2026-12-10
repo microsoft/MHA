@@ -9,10 +9,14 @@ import "../../Content/uiToggle.css";
 
 import { diagnostics } from "../Diag";
 import { ParentFrame } from "../ParentFrame";
+import { initializeAbout } from "./About";
 import { getAccessToken, initializeAuthMethod } from "./msal/authHelper";
 import { makeGraphRequest } from "./msal/msgraph-helper";
+import { initializePrinting } from "./Print";
 
 Office.onReady(async (info) => {
+    initializePrinting();
+    initializeAbout();
     if (info.host === Office.HostType.Outlook) {
         await initializeAuthMethod();
         await testGetUserData();

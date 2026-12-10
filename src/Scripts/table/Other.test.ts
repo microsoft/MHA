@@ -54,6 +54,14 @@ describe("Other", () => {
         other.add(header2);
 
         const result = other.toString();
-        expect(result).toBe("Other\nvalue1\nvalue2");
+        expect(result).toBe("Other\nheader1: value1\nheader2: value2");
+    });
+
+    test("preserves duplicate and empty-valued header labels when copying", () => {
+        other.add(new Header("X-Trace", "first"));
+        other.add(new Header("X-Trace", "second"));
+        other.add(new Header("X-Empty", ""));
+        other.add(new Header("", "Unrecognized input"));
+        expect(other.toString()).toBe("Other\nX-Trace: first\nX-Trace: second\nX-Empty: \nUnrecognized input");
     });
 });

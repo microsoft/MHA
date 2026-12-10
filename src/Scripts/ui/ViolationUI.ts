@@ -47,7 +47,7 @@ export class ViolationUI {
         }
 
         const sectionInfo = card.querySelector(".violation-rule") as HTMLElement;
-        const ruleInfo = `${violation.rule.checkSection || ""} / ${violation.rule.errorPattern || ""}`.trim();
+        const ruleInfo = [violation.rule.checkSection, violation.rule.errorPattern].filter(Boolean).join(" / ").trim();
         sectionInfo.textContent = ruleInfo;
 
         const parent = card.querySelector(".violation-parent-message") as HTMLElement;
@@ -104,7 +104,10 @@ export class ViolationUI {
             const content = itemClone.querySelector(".diagnostic-content")!;
             const isGrouped = group.violations.length > 1;
             group.violations.forEach((violation) => {
-                content.appendChild(this.createViolationCard(violation, isGrouped));
+                const repeatsClassicHeading = !sectionTemplate && !accordionTemplate
+                    && violation.rule.errorMessage === group.displayName
+                    && violation.rule.severity === group.severity;
+                content.appendChild(this.createViolationCard(violation, isGrouped || repeatsClassicHeading));
             });
 
             accordion.appendChild(itemClone);

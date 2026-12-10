@@ -1,0 +1,38 @@
+[
+  {
+    "name": "@microsoft/dynamicproto-js",
+    "version": "2.0.5",
+    "source": "https://github.com/microsoft/DynamicProto-JS/tree/f9ad099021fbdfb91d63eb44b5470bcb7d4d4de1",
+    "file": "microsoft-mit-notice.txt"
+  },
+  {
+    "name": "@microsoft/applicationinsights-cfgsync-js",
+    "version": "3.4.6",
+    "source": "https://github.com/microsoft/ApplicationInsights-JS/tree/v3.4.3",
+    "file": "microsoft-mit-notice.txt"
+  },
+  {
+    "name": "skeleton-elements",
+    "version": "4.0.1",
+    "source": "https://github.com/nolimits4web/skeleton-elements/blob/v4.0.1/LICENSE",
+    "file": "skeleton-elements.txt"
+  },
+  {
+    "name": "@fluentui/web-components",
+    "version": "3.2.5",
+    "source": "https://github.com/microsoft/fluentui/blob/%40fluentui%2Fweb-components_v3.2.5/LICENSE",
+    "file": "fluentui.txt"
+  },
+  {
+    "name": "@microsoft/fast-element",
+    "version": "3.0.2",
+    "source": "https://github.com/microsoft/fast/blob/%40microsoft%2Ffast-element_v3.0.2/LICENSE",
+    "file": "fast.txt"
+  },
+  {
+    "name": "@microsoft/focusgroup-polyfill",
+    "version": "1.6.0",
+    "source": "https://github.com/microsoft/polyfills/blob/%40microsoft%2Ffocusgroup-polyfill_v1.6.0/LICENSE.txt",
+    "file": "polyfills.txt"
+  }
+]

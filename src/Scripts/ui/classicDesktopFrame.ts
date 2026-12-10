@@ -1,10 +1,12 @@
 import "../../Content/Office.css";
 import "../../Content/classicDesktopFrame.css";
 
+import { Decoder } from "../2047";
 import { HeaderModel } from "../HeaderModel";
 import { mhaStrings } from "../mhaStrings";
 import { Poster } from "../Poster";
 import { DomUtils } from "./domUtils";
+import { initializePrinting } from "./Print";
 import { Table } from "./Table";
 
 // This is the "classic" UI rendered in classicDesktopFrame.html
@@ -58,6 +60,8 @@ function showError(error: unknown, message: string) {
     updateStatus(message);
     disableSpinner();
     table.rebuildSections(viewModel);
+    DomUtils.removeClass("#response", "hiddenElement");
+    DomUtils.removeClass("#status", "hiddenElement");
 }
 
 function eventListener(event: MessageEvent): void {
@@ -80,11 +84,13 @@ function eventListener(event: MessageEvent): void {
 
 // This function is run when the app is ready to start interacting with the host application.
 // It ensures the DOM is ready before updating the span elements with values from the current message.
-document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", async function(): Promise<void> {
     try {
+        initializePrinting();
         table = new Table();
         table.initializeTableUI();
         updateStatus(mhaStrings.mhaLoading);
+        await Decoder.initialize();
         window.addEventListener("message", eventListener, false);
         Poster.postMessageToParent("frameActive");
     }

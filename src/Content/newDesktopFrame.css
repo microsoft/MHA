@@ -1,6 +1,7 @@
 /* Import shared Fluent UI styles */
 @import url("fluentCommon.css");
 @import url("rulesCommon.css");
+@import url("rawHeader.css");
 
 .content-wrap {
     background: var(--white);
@@ -153,7 +154,6 @@
 
 /* Original Headers Button Styling */
 #orig-header-btn {
-    color: var(--primary-blue) !important;
     border: none !important;
     padding: 8px 0 !important;
     height: auto !important;
@@ -165,7 +165,7 @@
 
 #orig-header-btn .fluent-icon--add,
 #orig-header-btn .fluent-icon--remove {
-    color: var(--primary-blue);
+    color: inherit;
     width: 20px;
     height: 20px;
     display: inline-flex;

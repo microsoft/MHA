@@ -5,15 +5,19 @@ import "../../Content/fluentCommon.css";
 import "../../Content/Office.css";
 import "../../Content/classicDesktopFrame.css";
 
+import { Decoder } from "../2047";
 import { diagnostics } from "../Diag";
+import { Errors } from "../Errors";
 import { HeaderModel } from "../HeaderModel";
 import { mhaStrings } from "../mhaStrings";
 import { Strings } from "../Strings";
+import { initializeAbout } from "./About";
 import { DomUtils } from "./domUtils";
-import { initializeStandaloneAbout } from "./StandaloneAbout";
+import { initializePrinting } from "./Print";
 import { Table } from "./Table";
 
-let viewModel: HeaderModel;
+let viewModel: HeaderModel | null = null;
+let analysisRequest = 0;
 let table: Table;
 
 function enableSpinner() {
@@ -69,6 +73,7 @@ function showStatusMessage(elementId: string, message: string, duration = 2000) 
         statusElement.classList.add("show");
 
         // Hide after specified duration and track the timeout
+        if (duration <= 0) return;
         const timeoutId = setTimeout(() => {
             statusElement.classList.remove("show");
             statusElement.textContent = "";
@@ -90,7 +95,12 @@ async function analyze() {
         return;
     }
 
-    viewModel = await HeaderModel.create(headerText);
+    const requestId = ++analysisRequest;
+    viewModel = null;
+    dismissAllStatusMessages();
+    const model = await HeaderModel.create(headerText);
+    if (requestId !== analysisRequest) return;
+    viewModel = model;
 
     // Clear UI before rebuilding to ensure clean state
     table.rebuildSections(null);
@@ -109,6 +119,8 @@ async function analyze() {
 }
 
 function clear() {
+    analysisRequest++;
+    viewModel = null;
     DomUtils.setValue("#inputHeaders", "");
 
     table.rebuildSections(null);
@@ -121,26 +133,40 @@ function clear() {
     }, 1000);
 }
 
-function copy() {
+async function copy(): Promise<void> {
     if (!viewModel || !viewModel.hasData) {
         showStatusMessage("copyStatusMessage", mhaStrings.mhaNothingToCopy);
         return;
     }
 
-    Strings.copyToClipboard(viewModel.toString());
-
-    // Show accessible status message
-    showStatusMessage("copyStatusMessage", mhaStrings.mhaCopied);
-
     document.getElementById("copyButton")?.focus();
+    const requestId = analysisRequest;
+    try {
+        await Strings.copyToClipboard(viewModel.toString());
+        if (requestId === analysisRequest) showStatusMessage("copyStatusMessage", mhaStrings.mhaCopied);
+    } catch {
+        Errors.logMessage(mhaStrings.mhaCopyFailed);
+        if (requestId === analysisRequest) showStatusMessage("copyStatusMessage", mhaStrings.mhaCopyFailed, 0);
+    }
 }
 
-document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", async function(): Promise<void> {
+    initializePrinting();
     diagnostics.set("API used", "standalone");
-    initializeStandaloneAbout();
+    initializeAbout();
     table = new Table();
     table.initializeTableUI();
     table.makeResizablePane("inputHeaders", "sectionHeader", mhaStrings.mhaPrompt, () => true);
+
+    try {
+        await Decoder.initialize();
+    } catch (error) {
+        Errors.log(error, mhaStrings.mhaDecoderFailed);
+        DomUtils.setText("#status", mhaStrings.mhaDecoderFailed);
+        DomUtils.removeClass("#response", "hiddenElement");
+        DomUtils.removeClass("#status", "hiddenElement");
+        return;
+    }
 
     (document.querySelector("#analyzeButton") as HTMLButtonElement).onclick = analyze;
     (document.querySelector("#clearButton") as HTMLButtonElement).onclick = clear;

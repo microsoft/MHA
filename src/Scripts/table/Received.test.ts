@@ -10,6 +10,124 @@ describe("Timezones", () => {
     });
 });
 
+describe("Received comments and quoted strings", () => {
+    const received = new Received();
+    const timestamp = "29 Jan 2022 20:18:48 -0000";
+
+    test.each([
+        "(qmail 47739 invoked by uid 1001)",
+        "(qmail 10876 invoked from network)",
+        "(outer (nested by fake.example) from fake.example with SMTP)",
+        "\"by fake.example from fake.example with SMTP\"",
+        "unregistered-token (local injection)"
+    ])("retains otherwise unparsed information: %s", (information) => {
+        const source = `Received: ${information}; ${timestamp}`;
+        const row = received.parseHeader(source);
+
+        expect(row.unparsed.value).toBe(information);
+        expect(row.from.value).toBe("");
+        expect(row.by.value).toBe("");
+        expect(row.sourceHeader.value).toBe(source);
+        expect(row.toString()).toContain(`Additional information: ${information}`);
+    });
+
+    test("retains a leading comment separately without duplicating comments in clauses", () => {
+        const row = received.parseHeader(`(local injection) from sender.example (192.0.2.1) by receiver.example; ${timestamp}`);
+
+        expect(row.unparsed.value).toBe("(local injection)");
+        expect(row.from.value).toBe("sender.example (192.0.2.1)");
+        expect(row.by.value).toBe("receiver.example");
+    });
+
+    test.each([
+        "(qmail 47739 invoked by uid 1001)",
+        "(qmail 10876 invoked from network)",
+        "(outer (nested by fake.example) from fake.example with SMTP)",
+        String.raw`(outer \) by fake.example \( from fake.example)`,
+        String.raw`(outer \\ (nested by fake.example) with SMTP)`,
+        "(a \" quote (nested by fake.example) from fake.example)",
+        "\"by fake.example from fake.example with SMTP\"",
+        ""
+    ])("does not invent SMTP clauses for %s", (information) => {
+        const source = `Received: ${information}; ${timestamp}`;
+        const row = received.parseHeader(source);
+
+        for (const field of [row.from, row.by, row.with, row.id, row.for, row.via]) {
+            expect(field.value).toBe("");
+        }
+        expect(row.dateNum.value).toBe(Date.UTC(2022, 0, 29, 20, 18, 48));
+        expect(row.sourceHeader.value).toBe(source);
+    });
+
+    test.each([
+        "(192.0.2.1 (by fake.example) from fake.example)",
+        String.raw`(192.0.2.1 \) by fake.example \( from fake.example)`,
+        String.raw`(192.0.2.1 \\ (by fake.example) from fake.example)`,
+        "(192.0.2.1 \" by fake.example)"
+    ])("preserves informative comments without parsing their clauses: %s", (comment) => {
+        const source = `Received: from sender.example ${comment}\r\n by receiver.example (id hidden with SMTP) with ESMTP; ${timestamp}`;
+        const row = received.parseHeader(source);
+
+        expect(row.from.value).toBe(`sender.example ${comment}`);
+        expect(row.by.value).toBe("receiver.example (id hidden with SMTP)");
+        expect(row.with.value).toBe("ESMTP");
+        expect(row.id.value).toBe("");
+        expect(row.sourceHeader.value).toBe(source);
+    });
+
+    test("treats comments as clause boundaries without discarding them", () => {
+        const row = received.parseHeader(`from sender.example(comment)by(receiver) receiver.example with ESMTP; ${timestamp}`);
+
+        expect(row.from.value).toBe("sender.example(comment)");
+        expect(row.by.value).toBe("(receiver) receiver.example");
+        expect(row.with.value).toBe("ESMTP");
+    });
+
+    test.each(["", " ", "\t \r\n "])("does not invent a timestamp for an empty date suffix %j", (suffix) => {
+        const source = `Received: from sender.example(comment)by(receiver) receiver.example with ESMTP;${suffix}`;
+        const row = received.parseHeader(source);
+
+        expect(row.date.value).toBe("");
+        expect(row.dateNum.value).toBe("");
+        expect(row.from.value).toBe("sender.example(comment)");
+        expect(row.by.value).toBe("(receiver) receiver.example");
+        expect(row.with.value).toBe("ESMTP");
+        expect(row.sourceHeader.value).toBe(source);
+    });
+
+    test("ignores quoted keywords, escaped quotes, parentheses and semicolons", () => {
+        const source = String.raw`from "sender \" by fake.example ; ( literal" by receiver.example with ESMTP id "queue by from with id for via" for <user@example.com>; ${timestamp}`;
+        const row = received.parseHeader(source);
+
+        expect(row.from.value).toBe(String.raw`"sender \" by fake.example ; ( literal"`);
+        expect(row.by.value).toBe("receiver.example");
+        expect(row.with.value).toBe("ESMTP");
+        expect(row.id.value).toBe("\"queue by from with id for via\"");
+        expect(row.for.value).toBe("<user@example.com>");
+        expect(row.via.value).toBe("");
+    });
+
+    test("does not infer a missing date from text inside comments or quotes", () => {
+        const source = "from sender.example (by fake.example; Mon 2022-01-29) by receiver.example id \"Sat 2022-01-29\"";
+        const row = received.parseHeader(source);
+
+        expect(row.from.value).toBe("sender.example (by fake.example; Mon 2022-01-29)");
+        expect(row.by.value).toBe("receiver.example");
+        expect(row.id.value).toBe("\"Sat 2022-01-29\"");
+        expect(row.date.value).toBe("");
+    });
+
+    test.each([
+        "Sat, 29 Jan 2022 20:18:48 -0000",
+        "2022-01-29 20:18:48 +0000 UTC"
+    ])("preserves comments before a date with a missing semicolon: %s", (date) => {
+        const row = received.parseHeader(`by receiver.example (192.0.2.1) ${date}`);
+
+        expect(row.by.value).toBe("receiver.example (192.0.2.1)");
+        expect(row.dateNum.value).toBe(Date.UTC(2022, 0, 29, 20, 18, 48));
+    });
+});
+
 describe("receivedEqual Sanity Tests", () => {
     test("receivedEqual compares equal arrays", () => {
         expect({ "field1": "val1", "field2": "val2" }).receivedEqual({ "field1": "val1", "field2": "val2" });
@@ -337,8 +455,8 @@ describe("Received Tests parseHeader", () => {
         const qmail = "Received: (qmail 10876 invoked from network); 24 Aug 2014 16:13:38 -0000";
         expect(received.parseHeader(qmail)).receivedEqual(
             {
-                "by": "qmail 10876 invoked from network",
                 "dateNum": 1408896818000,
+                "unparsed": "(qmail 10876 invoked from network)",
                 "delaySort": -1,
                 "percent": 0,
                 "sourceHeader": qmail
@@ -364,7 +482,8 @@ describe("Received Tests parseHeader", () => {
             {
                 "delaySort": -1,
                 "percent": 0,
-                "sourceHeader": broke2
+                "sourceHeader": broke2,
+                "unparsed": "22 Apr 2018"
             });
     });
 

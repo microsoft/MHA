@@ -1,11 +1,275 @@
+import { Buffer } from "node:buffer";
 import { TextDecoder, TextEncoder } from "util";
 
-import { Decoder } from "./2047";
+import fc from "fast-check";
+
+import { DecodeFinding, Decoder } from "./2047";
+import { fuzzParameters } from "../../tasks/fuzzParameters";
 
 // Polyfill missing TextEncoder - https://stackoverflow.com/questions/68468203/why-am-i-getting-textencoder-is-not-defined-in-jest
 Object.assign(global, { TextDecoder, TextEncoder }); // eslint-disable-line @typescript-eslint/naming-convention
 
+describe("RFC 2047 decoding properties", () => {
+    const text = fc.string({
+        // Native UTF-8 decoding consumes a leading U+FEFF as a BOM.
+        unit: fc.oneof(
+            fc.integer({ min: 0, max: 0xd7ff }),
+            fc.integer({ min: 0xe000, max: 0xfefe }),
+            fc.integer({ min: 0xff00, max: 0x10ffff })
+        ).map((codepoint) => String.fromCodePoint(codepoint)),
+        minLength: 1,
+        maxLength: 5
+    });
+
+    function encodeWord(source: string, encoding: string, literalAscii = false): string {
+        const bytes = Buffer.from(source, "utf8");
+        const payload = encoding.toUpperCase() === "B" ? bytes.toString("base64") :
+            Array.from(bytes, (byte) => {
+                if (byte === 32) return "_";
+                if (literalAscii && /[A-Za-z0-9]/.test(String.fromCharCode(byte))) return String.fromCharCode(byte);
+                return `=${byte.toString(16).padStart(2, "0").toUpperCase()}`;
+            }).join("");
+        return `=?UTF-8?${encoding}?${payload}?=`;
+    }
+
+    const word = fc.record({ text, encoding: fc.constantFrom("B", "b", "Q", "q") });
+
+    test.each(["B", "Q"])("fuzz: round-trips UTF-8 %s encoded words", (encoding: string) => {
+        fc.assert(fc.property(text, (source) => {
+            expect(Decoder.clean2047Encoding(encodeWord(source, encoding))).toBe(source);
+        }), fuzzParameters());
+    });
+
+    test("fuzz: decodes adjacent mixed encoded words and ignores separating whitespace", () => {
+        fc.assert(fc.property(fc.array(word, { minLength: 2, maxLength: 8 }), fc.constantFrom("", " ", "\t", "\r\n ", "\n\t"),
+            (words, separator) => {
+                const encoded = words.map((entry) => encodeWord(entry.text, entry.encoding)).join(separator);
+                expect(Decoder.clean2047Encoding(encoded)).toBe(words.map((entry) => entry.text).join(""));
+            }), fuzzParameters());
+    });
+
+    test("fuzz: large delimiter-like literal inputs retain every character", () => {
+        fc.assert(fc.property(fc.integer({ min: 1, max: 4096 }), fc.constantFrom("=?", "?=", "=", "?"),
+            (count, fragment) => {
+                const value = `begin ${fragment.repeat(count)} end`;
+                expect(Decoder.clean2047Encoding(value)).toBe(value);
+            }), fuzzParameters());
+    });
+
+    test("fuzz: large folded sequences decode every encoded word", () => {
+        const words = fc.integer({ min: 1, max: 256 }).chain((length) => fc.array(word, { minLength: length, maxLength: length }));
+        fc.assert(fc.property(words, (entries) => {
+            const value = entries.map((entry) => encodeWord(entry.text, entry.encoding)).join("\r\n ");
+            expect(Decoder.clean2047Encoding(value)).toBe(entries.map((entry) => entry.text).join(""));
+        }), fuzzParameters());
+    });
+
+    test("fuzz: decodes Q words mixing literal ASCII and escaped UTF-8 bytes", () => {
+        fc.assert(fc.property(text, fc.stringMatching(/^[A-Za-z0-9]$/), (source, ascii) => {
+            const value = ascii + source + ascii;
+            expect(Decoder.clean2047Encoding(encodeWord(value, "Q", true))).toBe(value);
+        }), fuzzParameters());
+    });
+
+    test("fuzz: preserves literal delimiter-like text that is not an encoded word", () => {
+        const literal = fc.stringMatching(/^[A-Za-z0-9]{0,32}$/);
+        fc.assert(fc.property(literal, literal, fc.constantFrom(" ", "\t", " \t ", "\r\n "),
+            (left, right, whitespace) => {
+                const value = `${left}?=${whitespace}=?${right}`;
+                expect(Decoder.clean2047Encoding(value)).toBe(value);
+            }), fuzzParameters());
+    });
+
+    test("fuzz: preserves words with unsupported transfer encodings", () => {
+        fc.assert(fc.property(text, fc.constantFrom("X", "R", "0", "!"), (source, encoding) => {
+            const value = encodeWord(source, encoding);
+            expect(Decoder.clean2047Encoding(value)).toBe(value);
+        }), fuzzParameters());
+    });
+
+    test("fuzz: round-trips valid UTF-8 through the legacy fallback", async () => {
+        const decoder = window.TextDecoder;
+        Object.defineProperty(window, "TextDecoder", { value: undefined, configurable: true });
+        try {
+            await Decoder.initialize();
+            fc.assert(fc.property(text, (source) => {
+                expect(Decoder.clean2047Encoding(encodeWord(source, "B"))).toBe(source);
+                expect(Decoder.clean2047Encoding(encodeWord(source, "Q"))).toBe(source);
+            }), fuzzParameters());
+        } finally {
+            Object.defineProperty(window, "TextDecoder", { value: decoder, configurable: true });
+        }
+    });
+
+    test("fuzz: preserves invalid Base64 and unterminated encoded words", () => {
+        fc.assert(fc.property(text, (source) => {
+            const invalidBase64 = `=?UTF-8?B?${Buffer.from(source, "utf8").toString("base64")}!?=`;
+            expect(Decoder.clean2047Encoding(invalidBase64)).toBe(invalidBase64);
+            const unterminated = encodeWord(source, "Q").slice(0, -2);
+            expect(Decoder.clean2047Encoding(unterminated)).toBe(unterminated);
+        }), fuzzParameters());
+    });
+});
+
+describe("RFC 2231 extensions to RFC 2047 encoded words", () => {
+    test("decodes the RFC 2231 section 5 From example", () => {
+        expect(Decoder.clean2047Encoding("From: =?US-ASCII*EN?Q?Keith_Moore?= <moore@cs.utk.edu>"))
+            .toBe("From: Keith Moore <moore@cs.utk.edu>");
+    });
+
+    test.each([
+        ["=?US-ASCII*EN?Q?Keith_Moore?=", "Keith Moore"],
+        ["=?UTF-8*fr?B?w6k=?=", "é"],
+        ["=?UTF-8*fr?Q?caf=C3=A9?=", "café"]
+    ])("decodes language-tagged encoded word %s", (source, expected) => {
+        expect(Decoder.clean2047Encoding(source)).toBe(expected);
+    });
+
+    test.each([
+        "=?not-a-charset*en?Q?=C3=A9?=",
+        "=?UTF-8*en?Q?=C3?=",
+        "=?UTF-8*en?Q?bad=GG?=",
+        "=?UTF-8*en?B?!!!!?=",
+        "=?bogus*en?q?=C3=A9?=",
+        "=?UTF-8*en?b?!!!!?=",
+        "=?UTF-8*en*fr?Q?text?="
+    ])("preserves invalid encoded word %s", (source) => {
+        expect(Decoder.clean2047Encoding(source)).toBe(source);
+    });
+
+    test("retains whitespace around failed language-tagged words", () => {
+        const source = "=?bogus*en?Q?=C3=A9?=  =?bogus*en?Q?=C3=A9?=";
+        expect(Decoder.clean2047Encoding(source)).toBe(source);
+    });
+
+    test("preserves language-tagged words when charset conversion fails", () => {
+        const decode = jest.spyOn(Decoder, "decodeHexCodepage").mockImplementation(() => {
+            throw new RangeError("Charset unavailable");
+        });
+        try {
+            const source = "=?UTF-8*fr?Q?=C3=A9?=";
+            expect(Decoder.clean2047Encoding(source)).toBe(source);
+        } finally {
+            decode.mockRestore();
+        }
+    });
+
+    test("decodes valid language-tagged words and preserves invalid ones with the legacy decoder", async () => {
+        const native = window.TextDecoder;
+        Object.defineProperty(window, "TextDecoder", { value: undefined, configurable: true });
+        try {
+            await Decoder.initialize();
+            expect(Decoder.clean2047Encoding("=?UTF-8*fr?Q?caf=C3=A9?=")).toBe("café");
+            expect(Decoder.clean2047Encoding("=?UTF-8*fr?B?w6k=?=")).toBe("é");
+            expect(Decoder.clean2047Encoding("=?bogus*en?Q?=C3=A9?=")).toBe("=?bogus*en?Q?=C3=A9?=");
+            expect(Decoder.clean2047Encoding("=?GB2312*zh?Q?=D6?=")).toBe("=?GB2312*zh?Q?=D6?=");
+        } finally {
+            Object.defineProperty(window, "TextDecoder", { value: native, configurable: true });
+        }
+    });
+});
+
 describe("2047 Tests", () => {
+    test.each([
+        [`=?UTF-8?Q?${"a".repeat(63)}?=`, "a".repeat(63)],
+        [`=?UTF-8?Q?${"a".repeat(64)}?=`, "a".repeat(64)],
+        ["=?UTF-8?Q?literal space\tand_tab?=", "literal space\tand tab"],
+        ["=?UTF-8?Q?=C3?= =?UTF-8?Q?=A9?=", "é"],
+        ["=?UTF-8?Q?=?= =?UTF-8?Q?41?=", "A"]
+    ])("retains compatibility pending strict-recognition approval: %s", (source, expected) => {
+        expect(Decoder.clean2047Encoding(source)).toBe(expected);
+    });
+
+    test("does not repair split Base64 octets across words", () => {
+        const source = "=?UTF-8?B?w?= =?UTF-8?B?6k=?=";
+        expect(Decoder.clean2047Encoding(source)).toBe(source);
+    });
+
+    test.each(["ISO-2022-JP", "ISO-2022-JP*ja"])("decodes complete Q-word byte streams for %s", (charset) => {
+        const source = "=1B$BF|K\\8l=1B(B";
+
+        expect(Decoder.decodeQuoted(charset, source)).toBe("日本語");
+        expect(Decoder.clean2047Encoding(`=?${charset}?Q?${source}?=`)).toBe("日本語");
+    });
+
+    test.each([
+        ["=?UTF-8?B?!!!!?= =?UTF-8?Q?next?=", "=?UTF-8?B?!!!!?= next"],
+        ["=?UTF-8?Q?first?=\r\n =?UTF-8?b?!!!!?=", "first\r\n =?UTF-8?b?!!!!?="],
+        ["=?UTF-8?b?!!!!?=\t =?UTF-8?B?!!!!?=", "=?UTF-8?b?!!!!?=\t =?UTF-8?B?!!!!?="],
+        ["=?bogus?q?=41?=  =?UTF-8?B?bmV4dA==?=", "=?bogus?q?=41?=  next"]
+    ])("preserves failed words and their separating whitespace: %s", (source, expected) => {
+        expect(Decoder.clean2047Encoding(source)).toBe(expected);
+    });
+
+    test("preserves literal Unicode when tolerating malformed Q words", () => {
+        expect(Decoder.clean2047Encoding("=?UTF-8?Q?caf\u00e9_=E2=82=AC?=")).toBe("café €");
+    });
+
+    test("preserves spaces between literal encoded-word delimiters", () => {
+        expect(Decoder.clean2047Encoding("status?= =?pending")).toBe("status?= =?pending");
+        expect(Decoder.clean2047Encoding("?= =?UTF-8?Q?done?=")).toBe("?= done");
+        expect(Decoder.clean2047Encoding("=?UTF-8?Q?done?= =?pending")).toBe("done =?pending");
+    });
+
+    test("preserves unsupported transfer encodings instead of stripping their wrappers", () => {
+        expect(Decoder.clean2047Encoding("=?UTF-8?X?=EF=BC=80?=")).toBe("=?UTF-8?X?=EF=BC=80?=");
+        expect(Decoder.clean2047Encoding("=?UTF-8?X?raw?= =?UTF-8?Q?done?=")).toBe("=?UTF-8?X?raw?= done");
+        expect(Decoder.clean2047Encoding("=?UTF-8?Q?done?= =?UTF-8?X?raw?=")).toBe("done =?UTF-8?X?raw?=");
+    });
+
+    test("decodes the supported legacy charsets when TextDecoder is unavailable", async () => {
+        const decoder = window.TextDecoder;
+        Object.defineProperty(window, "TextDecoder", { value: undefined, configurable: true });
+        try {
+            await Decoder.initialize();
+            expect(Decoder.decodeHexCodepage("UTF-8", [0xc3, 0xa9])).toBe("é");
+            expect(Decoder.decodeHexCodepage("US-ASCII", [0x41])).toBe("A");
+            expect(Decoder.decodeHexCodepage("ISO-8859-1", [0xe9])).toBe("é");
+            expect(Decoder.decodeHexCodepage("ISO-8859-8", [0xf9, 0xec, 0xe5, 0xed])).toBe("שלום");
+            expect(Decoder.decodeHexCodepage("WINDOWS-1252", [0x80])).toBe("€");
+            expect(Decoder.decodeHexCodepage("GB2312", [0xd6, 0xd0])).toBe("中");
+            expect(Decoder.decodeHexCodepage("EUC-KR", [0xb0, 0xa1])).toBe("가");
+            expect(Decoder.decodeHexCodepage("unrecognized-charset", [0xc3, 0xa9])).toBe("é");
+        } finally {
+            Object.defineProperty(window, "TextDecoder", { value: decoder, configurable: true });
+        }
+    });
+
+    test("does not load legacy codepages when native TextDecoder is available", async () => {
+        const loadCodepages = jest.fn(() => {
+            throw new Error("Legacy codepages must not be loaded");
+        });
+        jest.doMock("codepage", loadCodepages);
+        try {
+            await jest.isolateModulesAsync(async () => {
+                const { Decoder: isolatedDecoder } = await import("./2047");
+                await isolatedDecoder.initialize();
+                expect(isolatedDecoder.decodeHexCodepage("UTF-8", [0xc3, 0xa9])).toBe("é");
+                expect(loadCodepages).not.toHaveBeenCalled();
+            });
+        } finally {
+            jest.dontMock("codepage");
+        }
+    });
+
+    test("propagates legacy codepage loading failures", async () => {
+        const decoder = window.TextDecoder;
+        const failure = new Error("Legacy decoder download failed");
+        Object.defineProperty(window, "TextDecoder", { value: undefined, configurable: true });
+        jest.doMock("codepage", () => {
+            throw failure;
+        });
+        try {
+            await jest.isolateModulesAsync(async () => {
+                const { Decoder: isolatedDecoder } = await import("./2047");
+                await expect(isolatedDecoder.initialize()).rejects.toBe(failure);
+            });
+        } finally {
+            jest.dontMock("codepage");
+            Object.defineProperty(window, "TextDecoder", { value: decoder, configurable: true });
+        }
+    });
+
     test("RFC 2047 Tests", function () {
         // Tests from https://tools.ietf.org/html/rfc2047
         expect(Decoder.clean2047Encoding("=?US-ASCII?Q?Keith_Moore?= <moore@cs.utk.edu>")).toBe("Keith Moore <moore@cs.utk.edu>");
@@ -213,5 +477,37 @@ describe("2047 Tests", () => {
             Decoder.clean2047Encoding("=?EUC-KR?B?sNTAuLinKGxhemluZXNzKSwgwvzB9ri7seIoaW1w?=" +
                 "=?EUC-KR?B?YXRpZW5jZSksILGzuLgoaHVicmlzKQ==?="))
             .toBe("게으름(laziness), 참지말기(impatience), 교만(hubris)");
+    });
+});
+describe("RFC 2047 tolerant recovery findings", () => {
+    function findingsFor(value: string): { kinds: string[]; text: string } {
+        const findings: DecodeFinding[] = [];
+        const text = Decoder.clean2047Encoding(value, "permissive", findings);
+        return { kinds: findings.map((finding) => finding.kind), text };
+    }
+
+    test("over-long word decodes with a finding", () => {
+        const word = "=?utf-8?q?" + "a".repeat(70) + "?=";
+        expect(findingsFor(word)).toEqual({ kinds: ["tooLong"], text: "a".repeat(70) });
+    });
+
+    test("literal whitespace in a Q word decodes with a finding", () => {
+        expect(findingsFor("=?utf-8?q?a b?=")).toEqual({ kinds: ["whitespace"], text: "a b" });
+    });
+
+    test("multibyte character split across Q words combines with a finding", () => {
+        expect(findingsFor("=?utf-8?q?=C3?= =?utf-8?q?=A9?=")).toEqual({ kinds: ["splitMultibyte"], text: "é" });
+    });
+
+    test("Q escape split across words combines with a finding", () => {
+        expect(findingsFor("=?utf-8?q?=C?= =?utf-8?q?3=A9?=")).toEqual({ kinds: ["splitEscape"], text: "é" });
+    });
+
+    test("missing whitespace boundary decodes with a finding", () => {
+        expect(findingsFor("x=?utf-8?q?a?=")).toEqual({ kinds: ["boundary"], text: "xa" });
+    });
+
+    test("well-formed words produce no findings", () => {
+        expect(findingsFor("=?utf-8?q?a?= =?utf-8?q?b?= plain =?utf-8?q?=C3=A9?=").kinds).toEqual([]);
     });
 });

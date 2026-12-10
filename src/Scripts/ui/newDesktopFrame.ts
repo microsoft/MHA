@@ -1,6 +1,14 @@
+import "@fluentui/web-components/accordion.js";
+import "@fluentui/web-components/accordion-item.js";
+import "@fluentui/web-components/badge.js";
+import "@fluentui/web-components/button.js";
+import "@fluentui/web-components/progress-bar.js";
+import "@fluentui/web-components/spinner.js";
 import "../../Content/fluentCommon.css";
 import "../../Content/newDesktopFrame.css";
+import "../fluentTheme";
 
+import { Decoder } from "../2047";
 import { HeaderModel } from "../HeaderModel";
 import { mhaStrings } from "../mhaStrings";
 import { Poster } from "../Poster";
@@ -10,6 +18,8 @@ import { Row } from "../row/Row";
 import { SummaryRow } from "../row/SummaryRow";
 import { TabNavigation } from "../TabNavigation";
 import { DomUtils } from "./domUtils";
+import { initializePrinting } from "./Print";
+import { createRawHeader } from "./rawHeader";
 import { ViolationUI } from "./ViolationUI";
 import { RuleViolation, ViolationGroup } from "../rules/types/AnalysisTypes";
 import { escapeAndHighlight, getViolationsForRow } from "../rules/ViolationUtils";
@@ -243,7 +253,7 @@ function buildReceivedTab(viewModel: HeaderModel) {
             } else {
                 const progressClone = DomUtils.cloneTemplate("progress-icon-template");
 
-                // Set the progress value for fluent-progress
+                // Set the progress value for fluent-progress-bar
                 const percent = Number(row.percent.value ?? 0);
                 const progressElement = progressClone.querySelector(".hop-progress") as HTMLElement;
                 if (progressElement) {
@@ -281,13 +291,14 @@ function buildReceivedTab(viewModel: HeaderModel) {
             listItem.appendChild(calloutClone);
 
             // Add callout entries
-            addCalloutEntry("From", row.from.value, calloutContent);
-            addCalloutEntry("To", row.by.value, calloutContent);
-            addCalloutEntry("Time", row.date.value, calloutContent);
-            addCalloutEntry("Type", row.with.value, calloutContent);
-            addCalloutEntry("ID", row.id.value, calloutContent);
-            addCalloutEntry("For", row.for.value, calloutContent);
-            addCalloutEntry("Via", row.via.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedFrom, row.from.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaTo, row.by.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedTime, row.date.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedType, row.with.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedId, row.id.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedFor, row.for.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedVia, row.via.value, calloutContent);
+            addCalloutEntry(mhaStrings.mhaReceivedAdditionalInformation, row.unparsed.value, calloutContent);
 
             // Attach generic overlay popup logic
             const overlay = listItem.querySelector(".details-overlay-popup") as HTMLElement;
@@ -374,7 +385,11 @@ function buildAntispamTab(viewModel: HeaderModel) {
         antispamList.appendChild(antispamTable);
 
         viewModel.forefrontAntiSpamReport.rows.forEach((antispamrow: Row) => {
-            antispamTbody.appendChild(createRow("table-row-template",antispamrow, viewModel.violationGroups));
+            if (antispamrow.header === "source") {
+                if (antispamrow.value) antispamList.appendChild(createRawHeader(antispamrow.headerName, antispamrow.value));
+            } else {
+                antispamTbody.appendChild(createRow("table-row-template", antispamrow, viewModel.violationGroups));
+            }
         });
     }
 
@@ -390,7 +405,11 @@ function buildAntispamTab(viewModel: HeaderModel) {
         antispamList.appendChild(antispamTable);
 
         viewModel.antiSpamReport.rows.forEach((antispamrow: Row) => {
-            antispamTbody.appendChild(createRow("table-row-template", antispamrow, viewModel.violationGroups));
+            if (antispamrow.header === "source") {
+                if (antispamrow.value) antispamList.appendChild(createRawHeader(antispamrow.headerName, antispamrow.value));
+            } else {
+                antispamTbody.appendChild(createRow("table-row-template", antispamrow, viewModel.violationGroups));
+            }
         });
     }
 }
@@ -417,6 +436,7 @@ async function renderItem(headers: string): Promise<void> {
 
     // Empty data
     DomUtils.clearElement(".summary-list");
+    DomUtils.clearElement(".ui-diagnostics-report-section");
     DomUtils.setText("#original-headers code", "");
     DomUtils.hideElement(".orig-header-ui");
     DomUtils.clearElement(".received-list");
@@ -456,10 +476,12 @@ function eventListener(event: MessageEvent): void {
 }
 
 // Initialize when DOM is ready
-document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", async function(): Promise<void> {
     try {
+        initializePrinting();
         initializeFluentUI();
         updateStatus(mhaStrings.mhaLoading);
+        await Decoder.initialize();
         window.addEventListener("message", eventListener, false);
         Poster.postMessageToParent("frameActive");
     }
