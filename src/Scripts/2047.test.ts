@@ -3,7 +3,7 @@ import { TextDecoder, TextEncoder } from "util";
 
 import fc from "fast-check";
 
-import { Decoder } from "./2047";
+import { DecodeFinding, Decoder } from "./2047";
 import { fuzzParameters } from "../../tasks/fuzzParameters";
 
 // Polyfill missing TextEncoder - https://stackoverflow.com/questions/68468203/why-am-i-getting-textencoder-is-not-defined-in-jest
@@ -170,6 +170,21 @@ describe("RFC 2231 extensions to RFC 2047 encoded words", () => {
 });
 
 describe("2047 Tests", () => {
+    test.each([
+        [`=?UTF-8?Q?${"a".repeat(63)}?=`, "a".repeat(63)],
+        [`=?UTF-8?Q?${"a".repeat(64)}?=`, "a".repeat(64)],
+        ["=?UTF-8?Q?literal space\tand_tab?=", "literal space\tand tab"],
+        ["=?UTF-8?Q?=C3?= =?UTF-8?Q?=A9?=", "é"],
+        ["=?UTF-8?Q?=?= =?UTF-8?Q?41?=", "A"]
+    ])("retains compatibility pending strict-recognition approval: %s", (source, expected) => {
+        expect(Decoder.clean2047Encoding(source)).toBe(expected);
+    });
+
+    test("does not repair split Base64 octets across words", () => {
+        const source = "=?UTF-8?B?w?= =?UTF-8?B?6k=?=";
+        expect(Decoder.clean2047Encoding(source)).toBe(source);
+    });
+
     test.each(["ISO-2022-JP", "ISO-2022-JP*ja"])("decodes complete Q-word byte streams for %s", (charset) => {
         const source = "=1B$BF|K\\8l=1B(B";
 
@@ -462,5 +477,37 @@ describe("2047 Tests", () => {
             Decoder.clean2047Encoding("=?EUC-KR?B?sNTAuLinKGxhemluZXNzKSwgwvzB9ri7seIoaW1w?=" +
                 "=?EUC-KR?B?YXRpZW5jZSksILGzuLgoaHVicmlzKQ==?="))
             .toBe("게으름(laziness), 참지말기(impatience), 교만(hubris)");
+    });
+});
+describe("RFC 2047 tolerant recovery findings", () => {
+    function findingsFor(value: string): { kinds: string[]; text: string } {
+        const findings: DecodeFinding[] = [];
+        const text = Decoder.clean2047Encoding(value, "permissive", findings);
+        return { kinds: findings.map((finding) => finding.kind), text };
+    }
+
+    test("over-long word decodes with a finding", () => {
+        const word = "=?utf-8?q?" + "a".repeat(70) + "?=";
+        expect(findingsFor(word)).toEqual({ kinds: ["tooLong"], text: "a".repeat(70) });
+    });
+
+    test("literal whitespace in a Q word decodes with a finding", () => {
+        expect(findingsFor("=?utf-8?q?a b?=")).toEqual({ kinds: ["whitespace"], text: "a b" });
+    });
+
+    test("multibyte character split across Q words combines with a finding", () => {
+        expect(findingsFor("=?utf-8?q?=C3?= =?utf-8?q?=A9?=")).toEqual({ kinds: ["splitMultibyte"], text: "é" });
+    });
+
+    test("Q escape split across words combines with a finding", () => {
+        expect(findingsFor("=?utf-8?q?=C?= =?utf-8?q?3=A9?=")).toEqual({ kinds: ["splitEscape"], text: "é" });
+    });
+
+    test("missing whitespace boundary decodes with a finding", () => {
+        expect(findingsFor("x=?utf-8?q?a?=")).toEqual({ kinds: ["boundary"], text: "xa" });
+    });
+
+    test("well-formed words produce no findings", () => {
+        expect(findingsFor("=?utf-8?q?a?= =?utf-8?q?b?= plain =?utf-8?q?=C3=A9?=").kinds).toEqual([]);
     });
 });

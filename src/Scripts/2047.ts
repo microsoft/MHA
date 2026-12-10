@@ -1,6 +1,13 @@
-﻿import type { CP$Module } from "codepage";
+import type { CP$Module } from "codepage";
 
 import { Block } from "./Block";
+
+export type DecodeFindingKind = "tooLong" | "whitespace" | "splitMultibyte" | "splitEscape" | "boundary";
+
+export interface DecodeFinding {
+    kind: DecodeFindingKind;
+    word: string;
+}
 
 export class Decoder {
     private static legacyCodepages: CP$Module | undefined;
@@ -30,8 +37,17 @@ export class Decoder {
         return <Block>{ text: token, };
     }
 
-    private static splitToBlocks(buffer: string): Block[] {
+    private static checkWord(word: string, block: Block, before: string, after: string, findings: DecodeFinding[]): void {
+        if (!block.type) return;
+        if (word.length > 75) findings.push({ kind: "tooLong", word });
+        if (block.type === "Q" && /\s/.test(block.text)) findings.push({ kind: "whitespace", word });
+        if ((before && !/\s/.test(before)) || (after && !/\s/.test(after))) findings.push({ kind: "boundary", word });
+    }
+
+    private static splitToBlocks(buffer: string, context: "permissive" | "unstructured", findings: DecodeFinding[]): Block[] {
         const unparsedblocks: Block[] = [];
+        const source = buffer;
+        let offset = 0;
         //split string into blocks
         while (buffer.length) {
             try {
@@ -42,7 +58,16 @@ export class Decoder {
                     }
 
                     if (matches[2]) {
-                        unparsedblocks.push(Decoder.getBlock(matches[2]));
+                        const start = offset + (matches[1]?.length ?? 0);
+                        const end = start + matches[2].length;
+                        // Section 8: parentheses are text here, not comment delimiters.
+                        // Other missing-boundary recovery remains a compatibility policy.
+                        const touchesParenthesis = source.charAt(start - 1) === "(" || source.charAt(end) === ")";
+                        const block = context === "permissive" || !touchesParenthesis ?
+                            Decoder.getBlock(matches[2]) : <Block>{ text: matches[2] };
+                        Decoder.checkWord(matches[2], block, source.charAt(start - 1), source.charAt(end), findings);
+                        unparsedblocks.push(block);
+                        offset = end;
                     }
 
                     buffer = matches[3] ?? "";
@@ -206,8 +231,8 @@ export class Decoder {
     ////    (=?iso-8859-8?b?7eXs+SDv4SDp7Oj08A==?=)
     ////From: =?US-ASCII*EN?Q?Keith_Moore?= <moore@cs.utk.edu>
 
-    public static clean2047Encoding(buffer: string): string {
-        const blocks = Decoder.splitToBlocks(buffer);
+    public static clean2047Encoding(buffer: string, context: "permissive" | "unstructured" = "permissive", findings: DecodeFinding[] = []): string {
+        const blocks = Decoder.splitToBlocks(buffer, context, findings);
         // Ignore whitespace only between recognized encoded words, not literal delimiters.
         const unparsedblocks = blocks.filter((block, index) =>
             !(/^\s+$/.test(block.text) && blocks[index - 1]?.type && blocks[index + 1]?.type));
@@ -221,7 +246,16 @@ export class Decoder {
                 unparsedblock.type === "Q" &&
                 unparsedblock.type === previousBlock.type &&
                 unparsedblock.charset === previousBlock.charset) {
-                unparsedblock.text = previousBlock.text + unparsedblock.text;
+                const combined = previousBlock.text + unparsedblock.text;
+                const separate = Decoder.decodeQuoted(previousBlock.charset, previousBlock.text) +
+                    Decoder.decodeQuoted(unparsedblock.charset, unparsedblock.text);
+                if (separate !== Decoder.decodeQuoted(unparsedblock.charset, combined)) {
+                    findings.push({
+                        kind: /=[0-9a-f]?$/i.test(previousBlock.text) ? "splitEscape" : "splitMultibyte",
+                        word: "=?" + unparsedblock.charset + "?Q?" + combined + "?="
+                    });
+                }
+                unparsedblock.text = combined;
                 // Clear the previous block so we don't process it later
                 collapsedBlocks[index - 1] = <Block>{};
             }
