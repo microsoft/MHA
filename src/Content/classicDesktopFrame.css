@@ -420,7 +420,8 @@ button[aria-expanded="false"] .collapsibleSwitch::after {
 }
 
 /* Status message overlay for button feedback */
-#analyzeButton {
+#analyzeButton,
+#copyButton {
     z-index: 1;
 }
 
