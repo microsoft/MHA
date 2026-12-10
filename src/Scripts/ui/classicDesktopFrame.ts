@@ -6,6 +6,7 @@ import { HeaderModel } from "../HeaderModel";
 import { mhaStrings } from "../mhaStrings";
 import { Poster } from "../Poster";
 import { DomUtils } from "./domUtils";
+import { initializePrinting } from "./Print";
 import { Table } from "./Table";
 
 // This is the "classic" UI rendered in classicDesktopFrame.html
@@ -85,6 +86,7 @@ function eventListener(event: MessageEvent): void {
 // It ensures the DOM is ready before updating the span elements with values from the current message.
 document.addEventListener("DOMContentLoaded", async function(): Promise<void> {
     try {
+        initializePrinting();
         table = new Table();
         table.initializeTableUI();
         updateStatus(mhaStrings.mhaLoading);

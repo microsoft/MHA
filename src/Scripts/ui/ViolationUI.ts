@@ -104,7 +104,10 @@ export class ViolationUI {
             const content = itemClone.querySelector(".diagnostic-content")!;
             const isGrouped = group.violations.length > 1;
             group.violations.forEach((violation) => {
-                content.appendChild(this.createViolationCard(violation, isGrouped));
+                const repeatsClassicHeading = !sectionTemplate && !accordionTemplate
+                    && violation.rule.errorMessage === group.displayName
+                    && violation.rule.severity === group.severity;
+                content.appendChild(this.createViolationCard(violation, isGrouped || repeatsClassicHeading));
             });
 
             accordion.appendChild(itemClone);

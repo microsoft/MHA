@@ -1,0 +1,205 @@
+.print-only {
+    display: none;
+}
+
+@media print {
+    .hiddenElement {
+        display: none !important;
+    }
+
+    html,
+    body,
+    .content-wrap,
+    .content-main,
+    #response,
+    .framework7-root,
+    .view,
+    .page,
+    .page-content,
+    .tabs,
+    .collapsibleWrapper {
+        position: static !important;
+        width: auto !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        contain: none !important;
+        transform: none !important;
+    }
+
+    body {
+        margin: 0;
+        padding: 0;
+        font: 10pt/1.4 sans-serif;
+        color: black;
+        background: white;
+    }
+
+    body:has(> .print-frame) .frame-row,
+    .header-row,
+    .content-header,
+    .commandBar,
+    #bottom-toolbar,
+    .top-spacer,
+    #loading-overlay,
+    .status-overlay,
+    fluent-dialog,
+    .dialog,
+    .preloader-modal,
+    .preloader-backdrop,
+    .popover-backdrop,
+    #inputHeadersWrapper > .sectionHeader,
+    #analyzeButton,
+    #clearButton,
+    #copyButton,
+    #aboutLink,
+    .collapsibleSwitch,
+    .show-diagnostics-popover-btn,
+    .hop-list-selection,
+    .popover-angle,
+    .details-overlay-popup::before,
+    textarea {
+        display: none !important;
+    }
+
+    .print-only,
+    .header-view,
+    .tabs .tab,
+    .orig-header-ui,
+    #original-headers,
+    #orig-headers-ui,
+    #diagnosticsContent.collapsibleElement,
+    body .details-overlay-popup.is-hidden,
+    body .details-overlay-popup.is-shown,
+    .popover,
+    .accordion-item .accordion-item-content {
+        display: block !important;
+        position: static !important;
+        width: auto !important;
+        height: auto !important;
+        max-width: none !important;
+        max-height: none !important;
+        overflow: visible !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        transform: none !important;
+        contain: none !important;
+    }
+
+    .details-overlay-popup,
+    .popover {
+        margin: 8pt 0;
+        padding: 4pt;
+        border: 1px solid #888;
+    }
+
+    fluent-accordion,
+    fluent-accordion-item {
+        display: block;
+        contain: none;
+        max-width: none;
+    }
+
+    fluent-accordion-item::part(content) {
+        display: block !important;
+    }
+
+    fluent-accordion-item::part(heading) {
+        height: auto;
+    }
+
+    table,
+    table.collapsibleElement {
+        display: table !important;
+        width: 100% !important;
+        table-layout: fixed !important;
+        border-collapse: collapse;
+    }
+
+    th,
+    td {
+        padding: 3pt !important;
+        border: 1px solid #888;
+        vertical-align: top;
+    }
+
+    th.extraCol:not(.emptyColumn),
+    td.extraCol:not(.emptyColumn) {
+        display: table-cell !important;
+        border: 1px solid #888;
+    }
+
+    .sectionHeader,
+    .tableCaption,
+    th.sortableHeaderCell {
+        color: black !important;
+        background: transparent !important;
+    }
+
+    th.sortableHeaderCell {
+        border: 1px solid #888 !important;
+    }
+
+    .emptyColumn {
+        display: none !important;
+    }
+
+    pre,
+    code,
+    th,
+    td,
+    .item-title,
+    .hop-value {
+        white-space: pre-wrap !important;
+        overflow-wrap: anywhere !important;
+        word-break: normal !important;
+    }
+
+    pre,
+    .code-box > pre {
+        height: auto;
+        max-height: none;
+        overflow: visible;
+        font: 9pt/1.4 monospace;
+    }
+
+    .print-headers {
+        border: 1px solid #888;
+        padding: 6pt;
+    }
+
+    .summaryHeader {
+        width: 25%;
+    }
+
+    .page-title,
+    .sectionHeader,
+    .tableCaption,
+    .block-title {
+        display: block;
+        margin-top: 12pt;
+        font-weight: bold;
+        break-after: avoid;
+    }
+
+    table,
+    tr,
+    pre,
+    .hop-list-item,
+    .timeline,
+    .timeline-item,
+    .timeline-item-inner,
+    .accordion-item,
+    .violation-card {
+        break-inside: auto !important;
+    }
+
+    .timeline,
+    .timeline-item,
+    .timeline-item-content,
+    .timeline-item-inner {
+        display: block !important;
+        flex: none !important;
+    }
+}

@@ -12,6 +12,7 @@ import { HeaderModel } from "../HeaderModel";
 import { mhaStrings } from "../mhaStrings";
 import { Strings } from "../Strings";
 import { DomUtils } from "./domUtils";
+import { initializePrinting } from "./Print";
 import { initializeStandaloneAbout } from "./StandaloneAbout";
 import { Table } from "./Table";
 
@@ -138,6 +139,7 @@ function copy() {
 }
 
 document.addEventListener("DOMContentLoaded", async function(): Promise<void> {
+    initializePrinting();
     diagnostics.set("API used", "standalone");
     initializeStandaloneAbout();
     table = new Table();
