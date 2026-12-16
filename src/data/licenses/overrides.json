@@ -19,8 +19,8 @@
   },
   {
     "name": "@fluentui/web-components",
-    "version": "3.2.5",
-    "source": "https://github.com/microsoft/fluentui/blob/%40fluentui%2Fweb-components_v3.2.5/LICENSE",
+    "version": "3.2.6",
+    "source": "https://github.com/microsoft/fluentui/blob/%40fluentui%2Fweb-components_v3.2.6/LICENSE",
     "file": "fluentui.txt"
   },
   {

@@ -30,7 +30,7 @@ THE SOFTWARE IS PROVIDED *AS IS*, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 Note: Usage of the fonts and icons referenced in Fluent UI React is subject to the terms listed at https://aka.ms/fluentui-assets-license
 ```
 
-## @fluentui/web-components 3.2.5
+## @fluentui/web-components 3.2.6
 
 License: MIT
 
