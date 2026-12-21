@@ -90,7 +90,7 @@
   "dependencies": {
     "@fluentui/tokens": "1.0.0-alpha.25",
     "@fluentui/web-components": "^3.2.6",
-    "@microsoft/applicationinsights-web": "^3.4.6",
+    "@microsoft/applicationinsights-web": "^3.4.7",
     "codepage": "^1.15.0",
     "dayjs": "^1.11.23",
     "framework7": "^9.4.0",
