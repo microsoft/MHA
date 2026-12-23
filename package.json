@@ -85,7 +85,7 @@
     "webpack": "^5.113.0",
     "webpack-bundle-analyzer": "^5.4.3",
     "webpack-cli": "^7.3.3",
-    "webpack-dev-server": "^6.3.0"
+    "webpack-dev-server": "^6.4.0"
   },
   "dependencies": {
     "@fluentui/tokens": "1.0.0-alpha.25",
