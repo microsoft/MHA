@@ -347,6 +347,7 @@ export default async (env, options) => {
         output: {
             filename: "[name].js",
             path: path.resolve(__dirname, "Pages"),
+            allowOutside: [path.resolve(__dirname, "Resources")],
             publicPath: "/Pages/",
             clean: true,
             chunkLoadingGlobal: "mhaChunkLoad",
