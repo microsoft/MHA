@@ -499,7 +499,11 @@ function createRow(
     row: Row,
     violationGroups: ViolationGroup[]) {
     const clone = DomUtils.cloneTemplate(template);
-    DomUtils.setTemplateHTML(clone, ".row-header", row.url || row.label || row.header);
+    if (row.url) {
+        DomUtils.setTemplateHTML(clone, ".row-header", row.url);
+    } else {
+        DomUtils.setTemplateText(clone, ".row-header", row.label || row.header);
+    }
     DomUtils.setTemplateAttribute(clone, ".row-header", "id", row.id);
     DomUtils.setTemplateAttribute(clone, ".cell-main-content", "aria-labelledby", row.id);
 
