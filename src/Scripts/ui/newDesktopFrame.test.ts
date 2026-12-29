@@ -21,3 +21,11 @@ test("desktop controls use supported Fluent components with explicit registratio
         expect(source).toContain(`import "@fluentui/web-components/${tag.substring("fluent-".length)}.js";`);
     }
 });
+
+test("unmapped header names are rendered as text", () => {
+    const source = readFileSync(resolve("src", "Scripts", "ui", "newDesktopFrame.ts"), "utf8");
+
+    expect(source).toMatch(
+        /if \(row\.url\) \{\s*DomUtils\.setTemplateHTML\(clone, "\.row-header", row\.url\);\s*\} else \{\s*DomUtils\.setTemplateText\(clone, "\.row-header", row\.label \|\| row\.header\);\s*\}/
+    );
+});
