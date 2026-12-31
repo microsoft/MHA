@@ -27,6 +27,10 @@ updates:
       # https://github.com/kulshekhar/ts-jest/issues/5232
       - dependency-name: "typescript"
         versions: [">=6.0.0"]
+      # Ignore ts-loader 10 until the repo is on TypeScript 7
+      # it requires typescript >=7.1.2
+      - dependency-name: "ts-loader"
+        versions: [">=10.0.0"]
 
     groups:
       production-dependencies:
